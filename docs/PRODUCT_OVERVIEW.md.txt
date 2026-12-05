@@ -1,0 +1,124 @@
+BriefReady
+Product Vision, Feature Scope & Round 2 Build Plan
+CodeCrafters India Hackathon 2026 | Team SANKALP
+1. Product Vision
+BriefReady is an evidence-backed project clarification tool for freelancers and service providers. It turns vague client requests into a structured, editable project brief while clearly separating what the client explicitly said, what remains unclear, and what decisions are missing.
+Core promise: The AI proposes; the product validates; the user reviews. BriefReady must never silently turn an assumption into a confirmed client requirement.
+2. Problem Being Solved
+•	Client requests often omit scope, pages/features, content, budget, deadlines, integrations, responsibilities, and acceptance criteria.
+•	Freelancers fill gaps with assumptions, leading to rework, misunderstandings, scope creep, and disputes.
+•	Generic AI brief generators can produce polished text without showing which details came from the client and which were inferred.
+3. Target Users and Value
+Primary users: freelancers, independent developers, designers, small agencies, and service providers who receive incomplete project requests.
+Value: make uncertainty visible, prioritize client decisions, and help the freelancer send a clear clarification message before committing to scope.
+4. Complete Core User Workflow
+1.	Paste request: User pastes a client message, email, or project description.
+2.	Analyze: Server validates input and sends it to the selected AI provider.
+3.	Classify: Output separates Confirmed, Unclear, and Missing information.
+4.	Inspect evidence: Confirmed items show the original quote; users can locate it in the source request.
+5.	Review gaps: Scope Gap Report prioritizes important unanswered decisions and links to source phrases where available.
+6.	Generate working brief: Brief, deliverables checklist, and clarification questions are produced.
+7.	Edit and copy: User edits the brief/questions and copies the content for client review
+5. Approved Round 2 Feature Scope
+Must-have
+•	Complete core workflow — Request → structured analysis → brief → checklist → clarification questions → edit/copy. A judge must complete this without a walkthrough.
+•	Evidence Lens + quote validator — Show the quote attached to each Confirmed requirement. Code checks whether the quote can be located in the original request. If not, downgrade the item to Unclear and flag it for review.
+•	Scope Gap Report — Show the most consequential missing or unclear decisions, their category, priority, reason, and a possible consequence. Link a gap to a phrase in the original request when that phrase is present
+Only after the core is tested
+•	Example request buttons — A small set of sample vague requests that let judges try the full workflow quickly. Sample results must be clearly distinguished from live analysis.
+•	Client-ready clarification message — Convert generated questions into a concise WhatsApp/email-ready message. Use a template; avoid an unnecessary additional AI call.
+•	Possible contradiction flags — Flag apparent tensions within one request, such as a very broad feature list paired with a request for a tiny/simple scope. Always use cautious wording and allow user judgment
+6. Round 3 — Planned Expansion (Not Round 2 Promises)
+•	Project-type detection and tailored workflows — Detect Website, Mobile App, or E-commerce and tailor questions/checklists
+•	Client review and approval — Share a brief with a client and collect review or approval
+•	Conflict and scope-change detection — Compare new client messages with the existing brief and identify changed or conflicting requirements
+•	Resolve loop — Paste client replies and update the brief; answered gaps can be reconsidered and reclassified
+These are future improvements. Do not claim they are implemented in Round 2 unless they are actually built and tested.
+7. Product Language and Trust Rules
+•	Evidence badge: "Quote found in request": Do not say "Verified": finding a quote confirms its presence, not that the interpretation is correct.
+•	"Possible consequence": Consequences are generated suggestions, not guaranteed outcomes.
+•	"Possible conflict": A contradiction detector can produce false positives; do not present a flag as a definite error.
+•	Confirmed-decision count: Show a transparent count such as "4 of 7 key decisions confirmed"; do not invent a readiness percentage.
+•	Missing vs. Confirmed: Missing means an important decision was not stated. It is not a requirement the client actually requested.
+•	User review: Keep a visible "Draft — requires client review" notice.
+8. Technical Architecture
+Recommended stack: Next.js App Router, TypeScript, Tailwind CSS, a server-side API route, Zod, Vitest, and Vercel. No database, authentication, streaming, or state-management library is needed for the Round 2 MVP.
+Request pipeline:
+Browser → POST /api/analyze → input validation → callModel() provider adapter → parse AI JSON → Zod validation → validateEvidence() → buildGaps() → derive counts → response
+All evidence and trust logic stays in server-side plain TypeScript. The UI presents the result and handles editing/copying.
+9. Proposed Project Structure
+briefready/
+├── app/
+│   ├── page.tsx
+│   ├── layout.tsx
+│   └── api/analyze/route.ts
+├── components/
+│   ├── RequestInput.tsx
+│   ├── ResultsView.tsx
+│   ├── RequirementList.tsx
+│   ├── SourceText.tsx
+│   ├── GapReport.tsx
+│   └── EditableBrief.tsx
+├── lib/
+│   ├── schema.ts
+│   ├── prompt.ts
+│   ├── analysis.ts
+│   ├── ai/provider.ts
+│   ├── ai/<provider-adapter>.ts
+│   ├── evidence.ts
+│   ├── gaps.ts
+│   └── errors.ts
+├── tests/
+├── .env.example
+└── README.md
+10. Data Contract (Initial Proposal)
+AI-proposed fields (validated with Zod):
+•	requirements[]: id, text, status (confirmed | unclear | missing), optional quote, reason
+•	gaps[]: id, question, optional source phrase, category, possible consequence
+•	brief: string
+•	checklist[]: item, inferred flag
+•	questions[]: text, optional gapId, priority
+Code-derived fields—not trusted from the AI:
+•	quoteFound and downgrade/review flags
+•	gap priority and priority explanation
+•	confirmed-decision counts
+•	source phrase match offsets
+11. Reliability, Security, and Edge Cases
+•	Set a reasonable input limit (initial proposal: 8,000 characters) and validate empty input.
+•	Use a request timeout (initial proposal: 25 seconds) and prevent duplicate submissions while loading.
+•	Handle authentication errors, rate limits, timeouts, malformed JSON, schema failures, and provider errors with readable UI messages and a retry action where appropriate.
+•	Retry malformed output at most once; do not automatically retry authentication or rate-limit errors.
+•	Keep the API key server-side in .env.local; include .env.local in .gitignore and document environment setup in README and Vercel.
+•	Do not log client request text or secrets.
+•	Use a clearly labeled sample/demo result if provider quota is unavailable; never imply it came from a live request.
+•	For evidence matching, normalize carefully but return offsets that correctly map to the original source text. Test whitespace, case, smart quotes, and punctuation variations.
+12. Milestone-Based Build Order
+8.	Scaffold the app locally; install dependencies; verify the default app runs.
+9.	Define Zod schema, provider adapter, and analysis pipeline; test a real structured response.
+10.	Implement evidence validator and unit tests (exact quote, normalized match, fake/altered quote, empty quote, source offsets).
+11.	Build core UI: request input, results, brief, checklist, questions, editing, copy, loading/error states.
+12.	Add Evidence Lens source highlighting.
+13.	Add Scope Gap Report, rule-based priority, counts, and phrase linking.
+14.	After core tests pass, add examples, client-ready message, and possible contradiction flags.
+15.	Run edge-case tests; deploy; test in incognito; conduct one outside-user usability test and record hesitation points.
+16.	Prepare honest plan-vs-built notes, feature list, technical details, and Round 3 commitments.
+13. Round 2 Judge Checklist
+☐ A judge can use the product without a walkthrough.
+☐ The full main journey works from input to editable/copyable output.
+☐ No broken middle step, dead button, or misleading result.
+☐ AI output is schema-validated and evidence is checked by code.
+☐ Unclear/missing information is visible and useful.
+☐ Errors and retry states are understandable.
+☐ An outside user can complete the workflow and feedback is recorded.
+☐ Deployed link works in an incognito browser.
+☐ README explains setup, environment variables, and run/test commands.
+☐ Submission accurately distinguishes completed features from future plans.
+14. Round 2 Rubric Alignment
+Rubric	Evidence to demonstrate
+Core workflow — 30	Complete independent journey, including editable/copyable client-ready output
+Technical depth/reliability — 25	Server-side pipeline, schema validation, evidence validator, tests, error handling
+Progress vs Round 1 plan — 20	Show actual working features and explain any scope changes honestly
+Three Round 3 improvements — 15	Present substantial future product improvements, not cosmetic changes
+Usability — 10	Clear interface, examples if core is stable, outside-user test, no walkthrough required
+15. Starting Point
+No code has been written yet. Begin on the user's machine: scaffold Next.js, install Zod and Vitest, confirm the app runs, then implement one milestone at a time. Keep the provider adapter swappable and configure the API key locally in .env.local; never share the key in chat or commit it.
