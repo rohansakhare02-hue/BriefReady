@@ -87,32 +87,44 @@ describe('POST /api/analyze', () => {
     expect(mockCallModel).toHaveBeenCalledTimes(2);
   });
 
-  it('returns 200 and validated result on valid AI output', async () => {
-    mockCallModel.mockResolvedValue(
-      JSON.stringify({
-        requirements: [
-          {
-            id: 'req-1',
-            text: 'Clinic website',
-            status: 'confirmed',
-            quote: 'clinic website',
-            reason: 'Explicitly requested.',
-          },
-        ],
-        gaps: [
-          {
-            id: 'gap-1',
-            question: 'What is your budget?',
-            category: 'Budget or pricing',
-            consequence: 'Cannot size scope.',
-            kind: 'missing',
-          },
-        ],
-        brief: 'Draft clinic website brief.',
-        checklist: [{ item: 'Clinic website pages', inferred: false }],
-        questions: [{ text: 'What is your budget?', gapId: 'gap-1' }],
-      })
-    );
+  it('returns 200 and two-layer validated result on valid AI output', async () => {
+    mockCallModel
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          requirements: [
+            {
+              id: 'req-1',
+              text: 'Clinic website',
+              status: 'confirmed',
+              quote: 'clinic website',
+              reason: 'Explicitly requested.',
+            },
+          ],
+          gaps: [
+            {
+              id: 'gap-1',
+              question: 'What is your budget?',
+              category: 'Budget or pricing',
+              consequence: 'Cannot size scope.',
+              kind: 'missing',
+            },
+          ],
+          brief: 'Draft clinic website brief.',
+          checklist: [{ item: 'Clinic website pages', inferred: false }],
+          questions: [{ text: 'What is your budget?', gapId: 'gap-1' }],
+        })
+      )
+      .mockResolvedValueOnce(
+        JSON.stringify({
+          results: [
+            {
+              id: 'req-1',
+              verdict: 'supported',
+              reason: 'Explicitly states clinic website.',
+            },
+          ],
+        })
+      );
 
     const res = await POST(makeRequest({ text: 'Build a clinic website.' }));
     const data = await res.json();
@@ -120,5 +132,12 @@ describe('POST /api/analyze', () => {
     expect(res.status).toBe(200);
     expect(data.result.source).toBe('live');
     expect(data.result.counts).toEqual({ confirmed: 1, total: 2 });
+    expect(data.result.trustCheck).toMatchObject({
+      aiConfirmedCount: 1,
+      quotesFoundCount: 1,
+      meaningSupportedCount: 1,
+      downgradedCount: 0,
+      semanticLayerStatus: 'verified',
+    });
   });
 });

@@ -122,3 +122,7 @@ Three Round 3 improvements — 15	Present substantial future product improvement
 Usability — 10	Clear interface, examples if core is stable, outside-user test, no walkthrough required
 15. Starting Point
 No code has been written yet. Begin on the user's machine: scaffold Next.js, install Zod and Vitest, confirm the app runs, then implement one milestone at a time. Keep the provider adapter swappable and configure the API key locally in .env.local; never share the key in chat or commit it.
+
+16. Current Implementation Status
+- Implemented & Tested: Core workflow, 40/60 Evidence Lens, Validator Log, Two-Layer Trust Check, Scope Gap Report, Possible Conflict 2-phrase guard, 16-case offline benchmark (`benchmarks/`), session-scoped Client Review & Sign-Off (`.md` and WhatsApp/email exports), and Scope Drift Radar (`/api/drift`).
+- Planned (Not Implemented): Database persistence, user authentication, public shareable review links, PDF export, and project-type intelligence.

@@ -5,6 +5,7 @@ import type { ActiveHighlight } from './SourceText';
 
 interface GapReportProps {
   gaps: ValidatedGap[];
+  excludedGapIds: Set<string>;
   activeHighlight: ActiveHighlight | null;
   onHighlight: (highlight: ActiveHighlight) => void;
 }
@@ -29,119 +30,127 @@ const PRIORITY_BADGES: Record<
 
 export function GapReport({
   gaps,
+  excludedGapIds,
   activeHighlight,
   onHighlight,
 }: GapReportProps) {
+  const remainingGaps = gaps.filter((gap) => !excludedGapIds.has(gap.id));
+
+  if (gaps.length === 0 || remainingGaps.length === 0) {
+    return null;
+  }
+
   return (
-    <section
+    <details
       aria-label="Scope Gap Report"
-      className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+      className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-3.5"
     >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold text-slate-900">
-            Scope Gap Report ({gaps.length})
+          <h2 className="inline text-sm font-semibold text-slate-900">
+            Additional Scope Gap Details ({remainingGaps.length})
           </h2>
           <p className="text-xs text-slate-500">
-            Prioritized by project risk rules. Missing items are not treated as client-stated requirements.
+            Expand to review deterministic priority reasons and possible consequences for gaps beyond the top 3.
           </p>
         </div>
-      </div>
+        <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+          Expand / collapse
+        </span>
+      </summary>
 
-      {gaps.length === 0 ? (
-        <p className="text-sm text-slate-600">
-          No major scope gaps were flagged in this analysis.
-        </p>
-      ) : (
-        <div className="space-y-3">
-          {gaps.map((gap) => {
-            const badge = PRIORITY_BADGES[gap.priority];
-            const canHighlight =
-              gap.phraseFound &&
-              typeof gap.start === 'number' &&
-              typeof gap.end === 'number';
-            const isActive =
-              canHighlight &&
-              activeHighlight?.start === gap.start &&
-              activeHighlight?.end === gap.end;
+      <div className="mt-3 grid grid-cols-1 gap-2 md:grid-cols-2">
+        {remainingGaps.map((gap) => {
+          const badge = PRIORITY_BADGES[gap.priority];
+          const canHighlight =
+            gap.phraseFound &&
+            typeof gap.start === 'number' &&
+            typeof gap.end === 'number';
+          const isActive =
+            canHighlight &&
+            activeHighlight?.start === gap.start &&
+            activeHighlight?.end === gap.end;
 
-            return (
-              <div
-                key={gap.id}
-                className={`rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 ${
-                  isActive ? 'ring-2 ring-slate-900' : ''
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge.classes}`}
-                    >
-                      <span aria-hidden="true">{badge.icon}</span>
-                      {gap.priority} priority
-                    </span>
-                    <span className="rounded-md bg-white px-2 py-0.5 text-xs font-medium text-slate-700 border border-slate-200">
-                      {gap.category}
-                    </span>
-                  </div>
-
+          return (
+            <div
+              key={gap.id}
+              className={`rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 ${
+                isActive ? 'ring-2 ring-slate-900' : ''
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                      gap.kind === 'missing'
-                        ? 'bg-slate-200 text-slate-800'
-                        : 'bg-amber-100 text-amber-900'
-                    }`}
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge.classes}`}
                   >
-                    {gap.kind === 'missing'
-                      ? 'Not mentioned in request.'
-                      : 'Unclear wording'}
+                    <span aria-hidden="true">{badge.icon}</span>
+                    {gap.priority}
+                  </span>
+                  <span className="rounded border border-slate-200 bg-white px-2 py-0.5 text-xs font-medium text-slate-800">
+                    {gap.category}
                   </span>
                 </div>
 
-                <p className="mt-2 text-sm font-medium text-slate-900">
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                    gap.kind === 'missing'
+                      ? 'bg-slate-200 text-slate-800'
+                      : 'bg-amber-100 text-amber-900'
+                  }`}
+                >
+                  {gap.kind === 'missing'
+                    ? 'Not mentioned in request.'
+                    : 'Unclear wording'}
+                </span>
+              </div>
+
+              {gap.kind === 'unclear' && (
+                <p className="mt-1.5 text-xs font-medium text-slate-900">
                   {gap.question}
                 </p>
+              )}
 
-                <p className="mt-1 text-xs text-slate-600">
-                  <span className="font-semibold text-slate-700">
-                    Why {gap.priority} priority:
-                  </span>{' '}
-                  {gap.priorityReason}
-                </p>
+              <p className="mt-1.5 text-xs text-slate-600">
+                <span className="font-semibold text-slate-700">
+                  Why {gap.priority}:
+                </span>{' '}
+                {gap.priorityReason}
+              </p>
 
-                <p className="mt-1 text-xs text-slate-700">
-                  <span className="font-semibold">Possible consequence:</span>{' '}
-                  {gap.consequence}
-                </p>
+              <p className="mt-1 text-xs text-slate-700">
+                <span className="font-semibold">Possible consequence:</span>{' '}
+                {gap.consequence}
+              </p>
 
-                {gap.phrase && gap.kind === 'unclear' && (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-white px-2.5 py-1.5 text-xs">
-                    <span className="italic text-slate-700">
-                      Unclear phrase: &ldquo;{gap.phrase}&rdquo;
-                    </span>
-                    {canHighlight && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onHighlight({
-                            start: gap.start!,
-                            end: gap.end!,
-                            label: gap.category,
-                            tone: 'gap',
-                          })
-                        }
-                        className="font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-700"
-                      >
-                        Highlight phrase
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </section>
+              {gap.phrase && gap.kind === 'unclear' && (
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-white px-2 py-1 text-xs">
+                  <span className="min-w-0 break-words italic text-slate-700">
+                    &ldquo;{gap.phrase}&rdquo;
+                  </span>
+                  {canHighlight && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onHighlight({
+                          id: gap.id,
+                          start: gap.start!,
+                          end: gap.end!,
+                          label: gap.category,
+                          tone: 'gap',
+                          nonce: Date.now(),
+                        })
+                      }
+                      className="shrink-0 font-semibold text-slate-900 underline underline-offset-2 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
+                    >
+                      Highlight in request
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </details>
   );
 }

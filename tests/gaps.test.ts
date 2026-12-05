@@ -95,6 +95,7 @@ describe('gaps priority rules and decision counts', () => {
         start: 13,
         end: 20,
         downgraded: false,
+        semanticStatus: 'supported',
       },
       {
         id: 'r-2',
@@ -103,6 +104,7 @@ describe('gaps priority rules and decision counts', () => {
         reason: 'Vague',
         quoteFound: false,
         downgraded: false,
+        semanticStatus: 'not_applicable',
       },
     ];
 

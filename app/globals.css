@@ -10,3 +10,18 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+@keyframes highlightPulse {
+  0% {
+    box-shadow: 0 0 0 4px rgba(15, 23, 42, 0.35);
+    transform: scale(1.01);
+  }
+  100% {
+    box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.15);
+    transform: scale(1);
+  }
+}
+
+.animate-highlight-focus {
+  animation: highlightPulse 0.65s ease-out;
+}

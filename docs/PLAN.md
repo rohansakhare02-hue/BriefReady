@@ -273,3 +273,15 @@ Round 3 also includes the Resolve Loop idea (paste the client's reply and update
 •	Whether code is written in the Claude session or on the team's machine.
 •	Round 2 submission deadline, to confirm scope cuts.
 •	Names for the four ownership roles.
+
+## 26. Current Implementation Status (Phases 1–6)
+
+| Capability | Status | Notes |
+| --- | --- | --- |
+| Core clarification workflow + Evidence Lens + Scope Gap Report | Implemented & Tested | Compact 40/60 sticky split view, deterministic quote matching & priority rules |
+| Reliability (`OVERLOADED`, `AI_FALLBACK_MODEL`, single JSON retry, Validator Log) | Implemented & Tested | Verified across 47 Vitest tests + live `/api/analyze` probes |
+| Second verification layer (semantic claim check + 2-layer Trust Check) | Implemented & Tested (mocked) | Safe `unavailable` fallback verified live when Layer 2 fails |
+| Measured proof benchmark (`benchmarks/`) | Implemented & Tested (offline) | 16 hand-labeled messy requests (`0/36` invented Confirmed vs `9/45` baseline) |
+| Client review & sign-off (session-scoped) + `.md` / WhatsApp exports | Implemented & Tested | Explicit approval required; no DB/auth/public links; PDF omitted |
+| Scope Drift Radar (`/api/drift` + quote validation on both sources) | Implemented & Tested | Mocked unit tests + live `/api/drift` probe passed |
+| Persistent DB, auth, shareable external links, project-type intelligence | Planned | Out of current scope without DB/auth |

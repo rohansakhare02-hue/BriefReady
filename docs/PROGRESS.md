@@ -1,58 +1,47 @@
-# BriefReady — Round 2 Final Polish Progress
+# BriefReady — Implementation Progress & Final Readiness
 
-## Checkpoint Checklist
+## Phase Checklist
 
-- [x] **Checkpoint 1 — Inspect and stabilise:** Inspected workspace, Git status, docs, live AI configuration, and existing components/tests; ran `npm test`, `npm run lint`, and `npm run build`.
-- [x] **Header branding fix:** Replaced plain-text `BriefReady` heading in `app/page.tsx` with `<img src="/briefready-logo.png?v=2" alt="BriefReady" ... />` (`40px` mobile / `48px` desktop) inside `<h1>`, preserving the pill and tagline.
-- [x] **Checkpoint 2 — Trust and data correctness + reliability:**
-  - [x] Added `getMissingDecisions` and `deriveDecisionSummary` helpers in `lib/gaps.ts` (deriving Missing from `gaps` with `kind: 'missing'` while preserving the API shape).
-  - [x] Added `trustCheck` (`aiConfirmedCount` N, `quotesFoundCount` M, `downgradedCount` K; `N = M + K`) to `AnalysisResult` in `lib/schema.ts` and `finalizeAnalysis` in `lib/analysis.ts` (live + sample).
-  - [x] Tightened `lib/prompt.ts` (prompt-injection protection, compact <=8 requirements & <=6 gaps with one-sentence reasons/consequences, and strict conflict rule) and added the 2-distinct-located-phrase conflict guard in `lib/analysis.ts`.
-  - [x] Updated `lib/demo.ts` sample fixture with 1 deliberately unsupported quote (`N=4, M=3, K=1`) and a genuinely incompatible conflict (`launch in one week` + `500-product store with a custom mobile app`).
-  - [x] Added `OVERLOADED` error code (`"The AI service is busy. Please retry in a moment."`), `AI_FALLBACK_MODEL` single-fallback-on-503 logic in `lib/ai/provider.ts`, Gemini `thinkingConfig` (`thinkingBudget: 0` for 2.5 Flash / `thinkingLevel: "MINIMAL"` for 3 Flash) + HTTP 400 `API_KEY_INVALID` -> `AUTH` in `lib/ai/gemini.ts`, OpenAI 503/`overloaded` mapping in `lib/ai/openai.ts`, and `.env.example` / `README.md` updates.
-  - [x] Added mocked unit/provider/API tests (38 tests total across 6 files).
-- [ ] **Checkpoint 3 — UI and workflow polish:**
-  - [ ] Add top summary row (`Confirmed | Unclear | Missing`), `"Ask these first"` (top 3 highest-priority questions), and Trust Check panel with required note.
-  - [ ] Build split-screen Evidence Lens (left sticky original request with all evidence + vague-phrase highlights visible by default + non-color-only legend; right Confirmed / Unclear / Missing + related questions; remove duplicate original-request panel; mobile stack without overflow).
-  - [ ] Move Possible Conflicts below Scope Gap Report with required wording (`"Possible conflict. Review with the client. This may not be a real conflict."`).
-  - [ ] Order client clarification message by priority and format Copy Full Brief with structured evidence sections (omitting unsupported sections or marking `"requires clarification"`).
-  - [ ] Add tests for priority-ordered client message and Copy Full Brief formatting; perform one desktop + ~390px mobile visual inspection pass.
-- [ ] **Checkpoint 4 — Release preparation:**
-  - [ ] Optional item I (`"Marked answered by you."`) only if explicitly requested.
-  - [ ] Full `npm test`, `npm run lint`, `npm run build`, and final visual check.
-  - [ ] Update `README.md` (setup, env vars, honest limitations, `Planned for Round 3` note), Vercel readiness notes, and honest Plan vs. Built report.
+- [x] **Checkpoint 1–4 (Round 2 Core + Polish):** Foundations, evidence validator, gap priority rules, provider resilience (`OVERLOADED`, `AI_FALLBACK_MODEL`), logo fix, compact UI, and release prep.
+- [x] **Phase 1 — Reliability:** Strict Zod schema, single malformed-output retry, typed error handling, `Load sample result`, deterministic quote validation + `Confirmed -> Unclear` downgrade, visible **Validator Log**, Vercel-ready configuration.
+- [x] **Phase 2 — UI Compaction:** `max-w-[1200px]` layout, 40/60 desktop split (`>=768px`), sticky scrollable left panel (`top-4`, `max-h-[calc(100vh-32px)]`), compact legend with counts, 2-line Trust Check + collapsed Validator Log, top-3 questions + Copy message in left panel, `All / Confirmed / Unclear / Missing` tabs, muted `"Quote found in request:"`, collapsed Missing cards, collapsible gap details, smooth animated highlight scroll, collapsible input (`min-h-[120px]` auto-grow), mobile `<768px` stack, and `"Try the messy demo"`.
+- [x] **Phase 3 — Second Verification Layer:** Batched semantic check after Layer 1 quote matching (never overrides quote failures), strict `SemanticVerificationOutputSchema`, safe `unavailable` fallback, two-layer Trust Check (`"Quote exists: M/N | Meaning supported: S/N | K downgraded"`), and updated sample fixture.
+- [x] **Phase 4 — Measured Proof / Benchmark:** Created `benchmarks/dataset.json` (16 hand-labeled messy requests), `benchmarks/LABELING_GUIDE.md`, `lib/benchmark.ts`, `benchmarks/run-benchmark.mjs` (offline deterministic + `--live`), `benchmarks/RESULTS.md`, and `tests/benchmark.test.ts`.
+- [x] **Phase 5 — Client Review and Sign-Off:** Created `lib/review.ts`, `components/ClientReviewPanel.tsx`, and `tests/review.test.ts` (session-scoped review, client confirm/correct/note controls, pending counts, explicit timestamped sign-off, Markdown download, copyable WhatsApp/email summary).
+- [x] **Phase 6 — Scope Drift Radar:** Created `lib/drift.ts`, `app/api/drift/route.ts`, `components/ScopeDriftPanel.tsx`, and `tests/drift.test.ts` (requires explicit approved brief, compares new message, validates quotes against both sources, accept/reject controls, editable change-request reply).
+- [x] **Demo & Docs:** Created `docs/DEMO_GUIDE.md`; updated `README.md`, `docs/PLAN.md`, `docs/PRODUCT_OVERVIEW.md.txt`, and `docs/PROGRESS.md`.
 
-## Notes
+## Final Status Breakdown
 
-- `docs/ROUND2_FINAL.md` was not found in `docs/`; Checkpoint 2 requirements were applied from the Round 2 Final specification provided in chat and recorded above.
-- No live AI calls were executed in Checkpoint 2 (mocked unit/provider/API tests only).
+### Implemented
+- Complete end-to-end Next.js App Router workflow (`app/page.tsx`, `components/*`, `app/api/analyze/route.ts`, `app/api/drift/route.ts`).
+- Deterministic evidence validation (`lib/evidence.ts`), gap priority rules (`lib/gaps.ts`), two-layer trust pipeline (`lib/analysis.ts`), offline benchmark evaluator (`lib/benchmark.ts`), client review & exports (`lib/review.ts`), and scope drift comparison (`lib/drift.ts`).
 
-## Verification Results (Checkpoint 2)
+### Tested (Automated — 47 Vitest Tests Across 10 Files)
+- `tests/evidence.test.ts` (9), `tests/schema.test.ts` (4), `tests/gaps.test.ts` (3), `tests/provider.test.ts` (6), `tests/analysis.test.ts` (10), `tests/api.test.ts` (7), `tests/briefFormatter.test.ts` (2), `tests/benchmark.test.ts` (1 — 16-case offline benchmark), `tests/review.test.ts` (2), `tests/drift.test.ts` (3).
+- Benchmark (deterministic offline mode): `0 / 36` unverified Confirmed items in BriefReady vs. `9 / 45` (`20.0%`) in unvalidated baseline; `11` validator catches; `2 / 38` conservative Confirmed false negatives (`bm-03`, `bm-07`); `51 / 54` (`94.4%`) Missing category recall.
 
-- `npm test`: **38 passed** across 6 test files (`evidence.test.ts`: 9, `gaps.test.ts`: 3, `provider.test.ts`: 6, `schema.test.ts`: 4, `analysis.test.ts`: 9, `api.test.ts`: 7).
-- `npm run lint`: **passed** (`eslint .`, 0 errors, 0 warnings).
-- `npm run build`: **passed** (`next build` compiled, TypeScript passed, generated `/` and `/api/analyze`; ran outside sandbox after transient Windows `EPERM` on `.next\static`).
+### Verified (Lint, Build, Repo Hygiene & Live API Probes)
+- `npm test`: **47 passed** across 10 files.
+- `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run build`: **Passed** (`next build` compiled, TypeScript passed, generated `/`, `/api/analyze`, `/api/drift`; ran outside sandbox after transient Windows `EPERM` on `.next`).
+- **Git & secret hygiene:** `git check-ignore -v .env.local` confirms `.env.local` is ignored by `.gitignore`.
+- **Live API probe (temporary `next start -p 3099`, stopped afterward):**
+  - `GET /`: HTTP `200`.
+  - `POST /api/analyze`: HTTP `200`, `source=live`, Layer 1 `trustN=5, trustM=5, conflicts=1`; Layer 2 returned `semanticLayerStatus=unavailable` and preserved Layer 1 cleanly without faking verification.
+  - `POST /api/drift`: HTTP `200`, `source=live`, `items=2`, `verifiedNewQuotes=2`.
 
-## Files Changed in This Pass
+### Not Verified
+- **Interactive browser visual & click QA (desktop & ~390px mobile):** Not verified in live Chrome because Chrome remote debugging (`DevToolsActivePort`) was unavailable on the machine.
+- **Full 16-case live LLM benchmark (`--live`):** Not executed to preserve free-tier API quota.
+- **Vercel public deployment & incognito judge check:** Not deployed externally (no external deployment authorization requested).
 
-- [app/page.tsx](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/app/page.tsx)
-- [.env.example](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/.env.example)
-- [README.md](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/README.md)
-- [lib/errors.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/errors.ts)
-- [lib/schema.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/schema.ts)
-- [lib/gaps.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/gaps.ts)
-- [lib/prompt.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/prompt.ts)
-- [lib/analysis.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/analysis.ts)
-- [lib/demo.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/demo.ts)
-- [lib/ai/gemini.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/ai/gemini.ts)
-- [lib/ai/openai.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/ai/openai.ts)
-- [lib/ai/provider.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/ai/provider.ts)
-- [tests/gaps.test.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/tests/gaps.test.ts)
-- [tests/analysis.test.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/tests/analysis.test.ts)
-- [tests/provider.test.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/tests/provider.test.ts)
-- [tests/api.test.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/tests/api.test.ts)
-- [docs/PROGRESS.md](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/docs/PROGRESS.md)
+### Planned (Post-Round 2 / Future)
+- Database persistence & authenticated shareable client review URLs.
+- Project-type intelligence (tailored website, e-commerce, mobile checklists).
+- Dedicated PDF export.
 
-## Remaining Tasks & Exact Next Action
-
-- **Next action:** Run **Checkpoint 3 (UI and workflow polish)** when requested by the user. Do not start Checkpoint 3 automatically.
+## Manual Steps for User
+1. Run `npm run dev`, open `http://localhost:3000` on desktop and ~390px mobile, and verify the visual layout and interactive flows (`Try the messy demo`, `Load sample result`, highlights/tabs, Client Review sign-off, Markdown download, and Scope Drift Radar).
+2. Commit your changes in Git (`.env.local` remains ignored) and push to GitHub.
+3. Deploy to Vercel and configure `AI_PROVIDER`, `AI_MODEL`, optional `AI_FALLBACK_MODEL`, and `AI_API_KEY` in Vercel Project Settings, then test the deployed URL in an incognito window.

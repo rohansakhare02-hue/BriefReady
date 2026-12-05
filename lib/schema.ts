@@ -65,11 +65,43 @@ export const AiAnalysisOutputSchema = z.object({
 });
 export type AiAnalysisOutput = z.infer<typeof AiAnalysisOutputSchema>;
 
+export const SemanticVerdictSchema = z.enum([
+  'supported',
+  'unsupported',
+  'ambiguous',
+]);
+export type SemanticVerdict = z.infer<typeof SemanticVerdictSchema>;
+
+export const SemanticCheckItemSchema = z.object({
+  id: z.string().min(1),
+  verdict: SemanticVerdictSchema,
+  reason: z.string().min(1),
+});
+export type SemanticCheckItem = z.infer<typeof SemanticCheckItemSchema>;
+
+export const SemanticVerificationOutputSchema = z.object({
+  results: z.array(SemanticCheckItemSchema),
+});
+export type SemanticVerificationOutput = z.infer<
+  typeof SemanticVerificationOutputSchema
+>;
+
+export type SemanticItemStatus =
+  | 'supported'
+  | 'unsupported'
+  | 'ambiguous'
+  | 'unverified'
+  | 'unavailable'
+  | 'not_applicable';
+
 export interface ValidatedRequirement extends RawRequirement {
   quoteFound: boolean;
   start?: number;
   end?: number;
   downgraded: boolean;
+  downgradeReason?: 'quote_not_found' | 'meaning_unsupported';
+  semanticStatus: SemanticItemStatus;
+  semanticReason?: string;
   note?: string;
 }
 
@@ -99,10 +131,26 @@ export interface DecisionCounts {
   total: number;
 }
 
+export type SemanticLayerStatus = 'verified' | 'skipped' | 'unavailable';
+
 export interface TrustCheckCounts {
   aiConfirmedCount: number;
   quotesFoundCount: number;
+  meaningSupportedCount: number;
   downgradedCount: number;
+  quoteDowngradedCount: number;
+  semanticDowngradedCount: number;
+  semanticLayerStatus: SemanticLayerStatus;
+  semanticUnavailableReason?: string;
+}
+
+export type ValidatorLogOutcome = 'matched' | 'caught' | 'clean';
+
+export interface ValidatorLogEntry {
+  outcome: ValidatorLogOutcome;
+  rule: string;
+  target: string;
+  detail: string;
 }
 
 export interface AnalysisResult {
@@ -115,6 +163,7 @@ export interface AnalysisResult {
   contradictions: ValidatedContradiction[];
   counts: DecisionCounts;
   trustCheck: TrustCheckCounts;
+  validatorLog: ValidatorLogEntry[];
   source: 'live' | 'sample';
 }
 

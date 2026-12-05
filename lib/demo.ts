@@ -1,4 +1,4 @@
-import { finalizeAnalysis } from './analysis';
+import { finalizeAnalysis, type SemanticVerificationContext } from './analysis';
 import type { AiAnalysisOutput, AnalysisResult } from './schema';
 
 export interface ExampleRequestPreset {
@@ -6,6 +6,9 @@ export interface ExampleRequestPreset {
   label: string;
   text: string;
 }
+
+export const MESSY_DEMO_REQUEST =
+  'Hi! We need a clean, modern booking experience for our wellness studio where customers can browse services, pick a therapist, and get reminders. Need it urgently soon before next month, keep it simple and easy to use, and maybe add packages later if possible.';
 
 export const EXAMPLE_REQUESTS: readonly ExampleRequestPreset[] = [
   {
@@ -45,7 +48,7 @@ const SAMPLE_AI_OUTPUT: AiAnalysisOutput = {
     },
     {
       id: 'req-3',
-      text: 'Online UPI payment checkout',
+      text: 'Multi-currency international card and UPI payment gateway',
       status: 'confirmed',
       quote: 'online UPI checkout',
       reason: 'Explicitly stated payment method in the request.',
@@ -154,6 +157,41 @@ const SAMPLE_AI_OUTPUT: AiAnalysisOutput = {
   ],
 };
 
+const SAMPLE_SEMANTIC_CONTEXT: SemanticVerificationContext = {
+  status: 'verified',
+  byId: new Map([
+    [
+      'req-1',
+      {
+        id: 'req-1',
+        verdict: 'supported',
+        reason: 'The quote explicitly requests a 500-product store and custom mobile app.',
+      },
+    ],
+    [
+      'req-2',
+      {
+        id: 'req-2',
+        verdict: 'supported',
+        reason: 'The quote explicitly states live order tracking.',
+      },
+    ],
+    [
+      'req-3',
+      {
+        id: 'req-3',
+        verdict: 'unsupported',
+        reason: 'The quote mentions online UPI checkout only, not multi-currency international cards.',
+      },
+    ],
+  ]),
+};
+
 export function getSampleAnalysis(): AnalysisResult {
-  return finalizeAnalysis(SAMPLE_REQUEST_TEXT, SAMPLE_AI_OUTPUT, 'sample');
+  return finalizeAnalysis(
+    SAMPLE_REQUEST_TEXT,
+    SAMPLE_AI_OUTPUT,
+    'sample',
+    SAMPLE_SEMANTIC_CONTEXT
+  );
 }
