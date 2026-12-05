@@ -3,6 +3,7 @@ export type ErrorCode =
   | 'TOO_LONG'
   | 'AUTH'
   | 'RATE_LIMIT'
+  | 'OVERLOADED'
   | 'TIMEOUT'
   | 'BAD_AI_OUTPUT'
   | 'UNKNOWN';
@@ -43,6 +44,12 @@ export const ERROR_MESSAGES: Record<
     message:
       'AI provider rate limit or quota was reached. Please wait a moment and retry, or load the sample result.',
     statusCode: 429,
+    canRetry: true,
+    offerSample: true,
+  },
+  OVERLOADED: {
+    message: 'The AI service is busy. Please retry in a moment.',
+    statusCode: 503,
     canRetry: true,
     offerSample: true,
   },

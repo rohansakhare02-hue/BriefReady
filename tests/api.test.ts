@@ -51,6 +51,20 @@ describe('POST /api/analyze', () => {
     expect(data.error.offerSample).toBe(true);
   });
 
+  it('maps OVERLOADED error to 503 with busy message and retry enabled', async () => {
+    mockCallModel.mockRejectedValue(new AppError('OVERLOADED'));
+
+    const res = await POST(makeRequest({ text: 'Build a clinic website.' }));
+    const data = await res.json();
+
+    expect(res.status).toBe(503);
+    expect(data.error.code).toBe('OVERLOADED');
+    expect(data.error.message).toBe(
+      'The AI service is busy. Please retry in a moment.'
+    );
+    expect(data.error.canRetry).toBe(true);
+  });
+
   it('maps TIMEOUT error to 504 with retry enabled', async () => {
     mockCallModel.mockRejectedValue(new AppError('TIMEOUT'));
 

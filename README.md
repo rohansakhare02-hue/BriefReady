@@ -38,6 +38,7 @@ Evidence-backed project clarification tool for freelancers and service providers
 
    - `AI_PROVIDER`: `gemini` or `openai` (defaults to `gemini`)
    - `AI_MODEL`: optional model override (defaults to `gemini-2.5-flash` for Gemini, `gpt-4o-mini` for OpenAI)
+   - `AI_FALLBACK_MODEL`: optional fallback model on the same provider used once if the primary model returns `OVERLOADED` (503)
    - `AI_API_KEY`: your provider API key (server-side only)
 
 3. Run tests:

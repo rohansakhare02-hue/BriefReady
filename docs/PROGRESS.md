@@ -3,12 +3,14 @@
 ## Checkpoint Checklist
 
 - [x] **Checkpoint 1 — Inspect and stabilise:** Inspected workspace, Git status, docs, live AI configuration, and existing components/tests; ran `npm test`, `npm run lint`, and `npm run build`.
-- [ ] **Checkpoint 2 — Trust and data correctness:**
-  - [ ] Add pipeline `trustCheck` fields (`N` AI-confirmed, `M` quote-found, `K` downgraded; `N = M + K`, computed for both live and sample modes).
-  - [ ] Harden prompt-injection resistance and Gemini/OpenAI error mapping (including HTTP 400 `API_KEY_INVALID` -> `AUTH` and `models/` prefix normalization).
-  - [ ] Tighten Possible Conflict prompt + add deterministic guard (keep only if at least 2 distinct phrases are located in the original request).
-  - [ ] Update `lib/demo.ts` sample fixture to include 1 deliberately unsupported quote (`K = 1`) and a genuinely incompatible conflict example.
-  - [ ] Expand unit/pipeline tests (Trust Check `N/M/K` incl. `K=0` and empty result, conflict 2-phrase guard, prompt-injection treated as client data, empty/vague requests, sample vs. live labeling).
+- [x] **Header branding fix:** Replaced plain-text `BriefReady` heading in `app/page.tsx` with `<img src="/briefready-logo.png?v=2" alt="BriefReady" ... />` (`40px` mobile / `48px` desktop) inside `<h1>`, preserving the pill and tagline.
+- [x] **Checkpoint 2 — Trust and data correctness + reliability:**
+  - [x] Added `getMissingDecisions` and `deriveDecisionSummary` helpers in `lib/gaps.ts` (deriving Missing from `gaps` with `kind: 'missing'` while preserving the API shape).
+  - [x] Added `trustCheck` (`aiConfirmedCount` N, `quotesFoundCount` M, `downgradedCount` K; `N = M + K`) to `AnalysisResult` in `lib/schema.ts` and `finalizeAnalysis` in `lib/analysis.ts` (live + sample).
+  - [x] Tightened `lib/prompt.ts` (prompt-injection protection, compact <=8 requirements & <=6 gaps with one-sentence reasons/consequences, and strict conflict rule) and added the 2-distinct-located-phrase conflict guard in `lib/analysis.ts`.
+  - [x] Updated `lib/demo.ts` sample fixture with 1 deliberately unsupported quote (`N=4, M=3, K=1`) and a genuinely incompatible conflict (`launch in one week` + `500-product store with a custom mobile app`).
+  - [x] Added `OVERLOADED` error code (`"The AI service is busy. Please retry in a moment."`), `AI_FALLBACK_MODEL` single-fallback-on-503 logic in `lib/ai/provider.ts`, Gemini `thinkingConfig` (`thinkingBudget: 0` for 2.5 Flash / `thinkingLevel: "MINIMAL"` for 3 Flash) + HTTP 400 `API_KEY_INVALID` -> `AUTH` in `lib/ai/gemini.ts`, OpenAI 503/`overloaded` mapping in `lib/ai/openai.ts`, and `.env.example` / `README.md` updates.
+  - [x] Added mocked unit/provider/API tests (38 tests total across 6 files).
 - [ ] **Checkpoint 3 — UI and workflow polish:**
   - [ ] Add top summary row (`Confirmed | Unclear | Missing`), `"Ask these first"` (top 3 highest-priority questions), and Trust Check panel with required note.
   - [ ] Build split-screen Evidence Lens (left sticky original request with all evidence + vague-phrase highlights visible by default + non-color-only legend; right Confirmed / Unclear / Missing + related questions; remove duplicate original-request panel; mobile stack without overflow).
@@ -20,31 +22,37 @@
   - [ ] Full `npm test`, `npm run lint`, `npm run build`, and final visual check.
   - [ ] Update `README.md` (setup, env vars, honest limitations, `Planned for Round 3` note), Vercel readiness notes, and honest Plan vs. Built report.
 
-## Checkpoint 1 Inspection Findings
+## Notes
 
-1. **Documentation filenames:**
-   - `docs/AGENTS.md` and `docs/PLAN.md` are present.
-   - `docs/PRODUCT_OVERVIEW.md.txt` exists with a `.txt` suffix rather than `docs/PRODUCT_OVERVIEW.md` (preserved untouched per rule 1).
-   - Root `AGENTS.md` is the Next.js generated rule block; BriefReady project rules are in `docs/AGENTS.md`.
-2. **Git status:**
-   - There is no `.git` repository inside `BriefReady` itself; `git status` resolves to a parent directory (`C:\Users\HP`) with no commits. No Git commit was run to avoid touching parent user files.
-3. **Live AI configuration (`Section 7`):**
-   - `.env.local` does not exist in `BriefReady` yet (explaining why live requests hit `AUTH` / 503).
-   - `lib/ai/provider.ts` reads `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY` server-side only and supports `gemini`, `openai`, and `stub`.
-   - Minor code issue spotted for Checkpoint 2: `lib/ai/gemini.ts` maps HTTP `401`/`403` to `AUTH`, whereas Google Generative Language API can return HTTP `400` (`API_KEY_INVALID`) for invalid keys, and `encodeURIComponent(model)` will fail if `AI_MODEL` includes a `models/` prefix.
-4. **Existing working functionality (preserved):**
-   - `lib/schema.ts`, `lib/evidence.ts`, `lib/gaps.ts`, `lib/analysis.ts`, `lib/errors.ts`, `app/api/analyze/route.ts`, `app/page.tsx`, `components/*`, and 5 Vitest test suites (28 tests).
+- `docs/ROUND2_FINAL.md` was not found in `docs/`; Checkpoint 2 requirements were applied from the Round 2 Final specification provided in chat and recorded above.
+- No live AI calls were executed in Checkpoint 2 (mocked unit/provider/API tests only).
 
-## Verification Results (Checkpoint 1)
+## Verification Results (Checkpoint 2)
 
-- `npm test`: **28 passed** across 5 test files (`evidence.test.ts`: 9, `gaps.test.ts`: 3, `schema.test.ts`: 4, `analysis.test.ts`: 6, `api.test.ts`: 6).
-- `npm run lint`: **passed** (0 errors, 0 warnings).
-- `npm run build`: **passed** (`next build` compiled, type-checked, and generated `/` and `/api/analyze`; ran outside sandbox after transient Windows `EPERM` on `.next\build\chunks`).
+- `npm test`: **38 passed** across 6 test files (`evidence.test.ts`: 9, `gaps.test.ts`: 3, `provider.test.ts`: 6, `schema.test.ts`: 4, `analysis.test.ts`: 9, `api.test.ts`: 7).
+- `npm run lint`: **passed** (`eslint .`, 0 errors, 0 warnings).
+- `npm run build`: **passed** (`next build` compiled, TypeScript passed, generated `/` and `/api/analyze`; ran outside sandbox after transient Windows `EPERM` on `.next\static`).
 
-## Files Changed in Checkpoint 1
+## Files Changed in This Pass
 
-- Created `docs/PROGRESS.md`.
+- [app/page.tsx](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/app/page.tsx)
+- [.env.example](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/.env.example)
+- [README.md](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/README.md)
+- [lib/errors.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/errors.ts)
+- [lib/schema.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/schema.ts)
+- [lib/gaps.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/gaps.ts)
+- [lib/prompt.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/prompt.ts)
+- [lib/analysis.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/analysis.ts)
+- [lib/demo.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/demo.ts)
+- [lib/ai/gemini.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/ai/gemini.ts)
+- [lib/ai/openai.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/ai/openai.ts)
+- [lib/ai/provider.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/lib/ai/provider.ts)
+- [tests/gaps.test.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/tests/gaps.test.ts)
+- [tests/analysis.test.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/tests/analysis.test.ts)
+- [tests/provider.test.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/tests/provider.test.ts)
+- [tests/api.test.ts](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/tests/api.test.ts)
+- [docs/PROGRESS.md](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/docs/PROGRESS.md)
 
 ## Remaining Tasks & Exact Next Action
 
-- **Next action:** Run **Checkpoint 2 (Trust and data correctness)** when requested by the user.
+- **Next action:** Run **Checkpoint 3 (UI and workflow polish)** when requested by the user. Do not start Checkpoint 3 automatically.

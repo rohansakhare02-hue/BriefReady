@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildGaps, computeDecisionCounts, resolveGapPriority } from '@/lib/gaps';
+import {
+  buildGaps,
+  computeDecisionCounts,
+  deriveDecisionSummary,
+  getMissingDecisions,
+  resolveGapPriority,
+} from '@/lib/gaps';
 import type { RawGap, ValidatedRequirement } from '@/lib/schema';
 
 describe('gaps priority rules and decision counts', () => {
@@ -102,6 +108,15 @@ describe('gaps priority rules and decision counts', () => {
 
     expect(computeDecisionCounts(requirements, gaps)).toEqual({
       confirmed: 1,
+      total: 3,
+    });
+
+    expect(getMissingDecisions(gaps)).toHaveLength(1);
+    expect(getMissingDecisions(gaps)[0].id).toBe('g-1');
+    expect(deriveDecisionSummary(requirements, gaps)).toEqual({
+      confirmed: 1,
+      unclear: 1,
+      missing: 1,
       total: 3,
     });
   });

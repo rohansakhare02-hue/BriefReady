@@ -1,12 +1,14 @@
 import { callModel, type ModelProvider } from './ai/provider';
 import { AppError } from './errors';
-import { validateEvidence } from './evidence';
+import { normalizeForEvidence, validateEvidence } from './evidence';
 import { buildGaps, computeDecisionCounts } from './gaps';
 import { ANALYSIS_SYSTEM_PROMPT, buildUserPrompt } from './prompt';
 import {
   AiAnalysisOutputSchema,
   type AiAnalysisOutput,
   type AnalysisResult,
+  type ContradictionPhraseMatch,
+  type TrustCheckCounts,
   type ValidatedContradiction,
   type ValidatedRequirement,
 } from './schema';
@@ -49,16 +51,60 @@ export function parseAndValidateAiOutput(raw: string): AiAnalysisOutput {
   return result.data;
 }
 
+function validateContradictions(
+  originalText: string,
+  rawContradictions: AiAnalysisOutput['contradictions']
+): ValidatedContradiction[] {
+  const validated: ValidatedContradiction[] = [];
+
+  for (const item of rawContradictions ?? []) {
+    const matches: ContradictionPhraseMatch[] = item.phrases.map((phrase) => {
+      const match = validateEvidence(originalText, phrase);
+      return {
+        phrase,
+        found: match.found,
+        start: match.start,
+        end: match.end,
+      };
+    });
+
+    // Deterministic guard: keep only if at least two distinct located phrases exist.
+    const distinctLocated = new Set<string>();
+    for (const m of matches) {
+      if (m.found && typeof m.start === 'number' && typeof m.end === 'number') {
+        const key = `${normalizeForEvidence(m.phrase)}@${m.start}:${m.end}`;
+        distinctLocated.add(key);
+      }
+    }
+
+    if (distinctLocated.size >= 2) {
+      validated.push({
+        description: item.description,
+        phrases: item.phrases,
+        matches,
+      });
+    }
+  }
+
+  return validated;
+}
+
 export function finalizeAnalysis(
   originalText: string,
   aiOutput: AiAnalysisOutput,
   source: 'live' | 'sample'
 ): AnalysisResult {
+  let aiConfirmedCount = 0;
+  let quotesFoundCount = 0;
+  let downgradedCount = 0;
+
   const requirements: ValidatedRequirement[] = aiOutput.requirements.map(
     (req) => {
       if (req.status === 'confirmed') {
+        aiConfirmedCount += 1;
         const match = validateEvidence(originalText, req.quote);
         if (!match.found) {
+          downgradedCount += 1;
           return {
             ...req,
             status: 'unclear',
@@ -67,6 +113,7 @@ export function finalizeAnalysis(
             note: 'Quote not found in request, needs review.',
           };
         }
+        quotesFoundCount += 1;
         return {
           ...req,
           status: 'confirmed',
@@ -92,24 +139,17 @@ export function finalizeAnalysis(
     }
   );
 
+  const trustCheck: TrustCheckCounts = {
+    aiConfirmedCount,
+    quotesFoundCount,
+    downgradedCount,
+  };
+
   const gaps = buildGaps(aiOutput.gaps, originalText);
-
-  const contradictions: ValidatedContradiction[] = (
-    aiOutput.contradictions ?? []
-  ).map((item) => ({
-    description: item.description,
-    phrases: item.phrases,
-    matches: item.phrases.map((phrase) => {
-      const match = validateEvidence(originalText, phrase);
-      return {
-        phrase,
-        found: match.found,
-        start: match.start,
-        end: match.end,
-      };
-    }),
-  }));
-
+  const contradictions = validateContradictions(
+    originalText,
+    aiOutput.contradictions
+  );
   const counts = computeDecisionCounts(requirements, gaps);
 
   return {
@@ -121,6 +161,7 @@ export function finalizeAnalysis(
     questions: aiOutput.questions,
     contradictions,
     counts,
+    trustCheck,
     source,
   };
 }

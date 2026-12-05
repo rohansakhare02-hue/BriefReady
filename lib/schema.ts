@@ -99,6 +99,12 @@ export interface DecisionCounts {
   total: number;
 }
 
+export interface TrustCheckCounts {
+  aiConfirmedCount: number;
+  quotesFoundCount: number;
+  downgradedCount: number;
+}
+
 export interface AnalysisResult {
   originalText: string;
   requirements: ValidatedRequirement[];
@@ -108,6 +114,7 @@ export interface AnalysisResult {
   questions: ClarificationQuestion[];
   contradictions: ValidatedContradiction[];
   counts: DecisionCounts;
+  trustCheck: TrustCheckCounts;
   source: 'live' | 'sample';
 }
 

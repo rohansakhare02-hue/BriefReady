@@ -3,16 +3,37 @@ import type { ModelCallOptions } from './provider';
 
 const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 
+function buildThinkingConfig(
+  model: string
+): Record<string, unknown> | undefined {
+  if (/gemini-2\.5-flash/i.test(model)) {
+    return { thinkingBudget: 0 };
+  }
+  if (/gemini-3(?:\.\d+)?-flash/i.test(model)) {
+    return { thinkingLevel: 'MINIMAL' };
+  }
+  return undefined;
+}
+
 export async function callGemini(
   options: ModelCallOptions,
   apiKey: string,
   model = DEFAULT_GEMINI_MODEL
 ): Promise<string> {
+  const normalizedModel =
+    model.trim().replace(/^models\//i, '') || DEFAULT_GEMINI_MODEL;
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
+    normalizedModel
   )}:generateContent`;
 
   const timeoutMs = options.timeoutMs ?? 24_000;
+  const thinkingConfig = buildThinkingConfig(normalizedModel);
+  const generationConfig: Record<string, unknown> = {
+    temperature: 0.2,
+    responseMimeType: 'application/json',
+    ...(thinkingConfig ? { thinkingConfig } : {}),
+  };
+
   let response: Response;
 
   try {
@@ -32,10 +53,7 @@ export async function callGemini(
             parts: [{ text: options.userPrompt }],
           },
         ],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
-        },
+        generationConfig,
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -50,7 +68,21 @@ export async function callGemini(
   }
 
   if (!response.ok) {
-    if (response.status === 401 || response.status === 403) {
+    const errorBody = await response.text().catch(() => '');
+
+    if (
+      response.status === 503 ||
+      response.status === 529 ||
+      /overloaded|high demand|service unavailable/i.test(errorBody)
+    ) {
+      throw new AppError('OVERLOADED');
+    }
+    if (
+      response.status === 401 ||
+      response.status === 403 ||
+      (response.status === 400 &&
+        /api[_\s]?key|API_KEY_INVALID/i.test(errorBody))
+    ) {
       throw new AppError('AUTH');
     }
     if (response.status === 429) {

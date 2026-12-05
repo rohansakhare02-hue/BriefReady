@@ -83,8 +83,15 @@ export default function HomePage() {
     <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
       <header className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-950">
-            BriefReady
+          <h1 className="flex items-center">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/briefready-logo.png?v=2"
+              alt="BriefReady"
+              width={1024}
+              height={1024}
+              className="h-10 w-auto sm:h-12"
+            />
           </h1>
           <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600">
             AI proposes · Code validates · User reviews

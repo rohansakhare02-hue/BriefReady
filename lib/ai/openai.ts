@@ -43,6 +43,15 @@ export async function callOpenAI(
   }
 
   if (!response.ok) {
+    const errorBody = await response.text().catch(() => '');
+
+    if (
+      response.status === 503 ||
+      response.status === 529 ||
+      /overloaded|model is overloaded|server is busy/i.test(errorBody)
+    ) {
+      throw new AppError('OVERLOADED');
+    }
     if (response.status === 401 || response.status === 403) {
       throw new AppError('AUTH');
     }

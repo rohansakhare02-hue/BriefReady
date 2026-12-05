@@ -199,16 +199,34 @@ export function buildGaps(
   );
 }
 
+export function getMissingDecisions(gaps: ValidatedGap[]): ValidatedGap[] {
+  return gaps.filter((gap) => gap.kind === 'missing');
+}
+
+export function deriveDecisionSummary(
+  requirements: ValidatedRequirement[],
+  gaps: ValidatedGap[]
+): { confirmed: number; unclear: number; missing: number; total: number } {
+  const confirmed = requirements.filter((r) => r.status === 'confirmed').length;
+  const unclear = requirements.filter((r) => r.status === 'unclear').length;
+  const missing = getMissingDecisions(gaps).length;
+
+  return {
+    confirmed,
+    unclear,
+    missing,
+    total: confirmed + unclear + missing,
+  };
+}
+
 export function computeDecisionCounts(
   requirements: ValidatedRequirement[],
   gaps: ValidatedGap[]
 ): DecisionCounts {
-  const confirmed = requirements.filter((r) => r.status === 'confirmed').length;
-  const missingCount = gaps.filter((g) => g.kind === 'missing').length;
-  const total = requirements.length + missingCount;
+  const summary = deriveDecisionSummary(requirements, gaps);
 
   return {
-    confirmed,
-    total,
+    confirmed: summary.confirmed,
+    total: summary.total,
   };
 }
