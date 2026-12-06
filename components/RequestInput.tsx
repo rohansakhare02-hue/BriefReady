@@ -45,9 +45,9 @@ export function RequestInput({
     return (
       <section
         aria-label="Collapsed client request"
-        className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm"
+        className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:gap-2.5"
       >
-        <div className="min-w-0 flex-1">
+        <div className="w-full min-w-0 sm:w-auto sm:flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-slate-900">
               Client request

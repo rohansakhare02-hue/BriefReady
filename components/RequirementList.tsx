@@ -43,7 +43,7 @@ export function RequirementList({
     },
     { id: 'confirmed', label: 'Confirmed', count: confirmed.length },
     { id: 'unclear', label: 'Unclear', count: unclear.length },
-    { id: 'missing', label: 'Missing', count: allMissing.length },
+    { id: 'missing', label: 'Missing', count: remainingMissing.length },
   ];
 
   return (
@@ -148,8 +148,8 @@ export function RequirementList({
                     className="rounded-lg border border-slate-200 bg-slate-50/70 p-2.5"
                   >
                     <summary className="cursor-pointer list-none">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
+                      <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0 break-words sm:flex-1">
                           <span className="mr-1.5 inline-block rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
                             {gap.category}
                           </span>
@@ -222,8 +222,8 @@ function RequirementCard({
           : 'border-amber-200 bg-amber-50/40'
       } ${isActive ? 'ring-2 ring-slate-900' : ''}`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="min-w-0 flex-1 text-sm font-medium text-slate-900">
+      <div className="flex flex-col gap-1.5 sm:flex-row sm:items-start sm:justify-between">
+        <p className="min-w-0 break-words text-sm font-medium text-slate-900 sm:flex-1">
           {req.text}
         </p>
         <div className="flex flex-wrap items-center gap-1.5">

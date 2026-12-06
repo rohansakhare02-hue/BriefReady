@@ -111,11 +111,23 @@ export function ResultsView({ result }: ResultsViewProps) {
       <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-stretch">
         <div
           role="status"
-          className="flex flex-col justify-center gap-1 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-sm text-amber-950 md:col-span-6"
+          className={`flex flex-col justify-center gap-1 rounded-xl border px-3.5 py-2 text-sm md:col-span-6 ${
+            approvedRecord
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+              : 'border-amber-300 bg-amber-50 text-amber-950'
+          }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold">Draft. Requires client review.</span>
-            <span className="rounded-full border border-amber-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-900">
+            <span className="font-semibold">
+              {approvedRecord
+                ? `Approved by ${approvedRecord.reviewerName}`
+                : 'Draft. Requires client review.'}
+            </span>
+            <span
+              className={`rounded-full border bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-900 ${
+                approvedRecord ? 'border-emerald-200' : 'border-amber-200'
+              }`}
+            >
               {summary.confirmed} of {summary.total} key decisions confirmed
             </span>
           </div>

@@ -26,13 +26,14 @@
 - `npm run lint`: **Passed** (`eslint .`, 0 errors, 0 warnings).
 - `npm run build`: **Passed** (`next build` compiled, TypeScript passed, generated `/`, `/api/analyze`, `/api/drift`; ran outside sandbox after transient Windows `EPERM` on `.next`).
 - **Git & secret hygiene:** `git check-ignore -v .env.local` confirms `.env.local` is ignored by `.gitignore`.
-- **Live API probe (temporary `next start -p 3099`, stopped afterward):**
-  - `GET /`: HTTP `200`.
-  - `POST /api/analyze`: HTTP `200`, `source=live`, Layer 1 `trustN=5, trustM=5, conflicts=1`; Layer 2 returned `semanticLayerStatus=unavailable` and preserved Layer 1 cleanly without faking verification.
-  - `POST /api/drift`: HTTP `200`, `source=live`, `items=2`, `verifiedNewQuotes=2`.
+- **Live Browser QA (`http://localhost:3000`, `1280x800` desktop & `390x844` mobile) — [docs/QA_REPORT.md](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/docs/QA_REPORT.md):**
+  - **0 console errors**, **0 failed network requests**.
+  - Live `POST /api/analyze` (`Try the messy demo`, `4/4` quote & meaning verified, `0 caught · 11 matched`) and live `POST /api/drift` (`200 OK`, verified quotes from both sources) both passed end-to-end in Chrome.
+  - Verified logo (`mix-blend-multiply`, no white box), 40/60 sticky Evidence Lens split, tabs, `"Highlight in request"`, editing & all 4 copy/export buttons, explicit Client Review sign-off, Scope Drift Radar accept/reject, and `390x844` single-column stack without page-level horizontal overflow.
+  - Fixed 3 bugs identified in initial QA (`components/RequestInput.tsx`, `components/RequirementList.tsx`, `components/ResultsView.tsx`) and re-verified `npm test` (47/47), `npm run lint` (0 errors), and `npm run build` (passed).
 
 ### Not Verified
-- **Interactive browser visual & click QA (desktop & ~390px mobile):** Not verified in live Chrome because Chrome remote debugging (`DevToolsActivePort`) was unavailable on the machine.
+- **Post-fix mobile `390px` Chrome re-check:** The 3 layout/consistency fixes (`RequestInput`, `RequirementList`, `ResultsView`) passed `npm test`, `npm run lint`, and `npm run build`; a quick visual re-check on `390px` in `npm run dev` is recommended.
 - **Full 16-case live LLM benchmark (`--live`):** Not executed to preserve free-tier API quota.
 - **Vercel public deployment & incognito judge check:** Not deployed externally (no external deployment authorization requested).
 
