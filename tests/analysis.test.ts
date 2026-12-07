@@ -82,6 +82,12 @@ describe('analyzeRequest pipeline and two-layer verification', () => {
     expect(secondCallUserPrompt).not.toContain('"req-2"');
 
     expect(result.source).toBe('live');
+    expect(result.meta).toMatchObject({
+      provider: 'mock',
+      modelUsed: 'mock',
+      usedFallbackModel: false,
+      semanticModelUsed: 'mock',
+    });
     expect(result.requirements[0].status).toBe('confirmed');
     expect(result.requirements[0].quoteFound).toBe(true);
     expect(result.requirements[0].semanticStatus).toBe('supported');

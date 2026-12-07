@@ -1,7 +1,7 @@
 import { AppError } from '@/lib/errors';
 import type { ModelCallOptions } from './provider';
 
-const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+export const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
 
 export async function callOpenAI(
   options: ModelCallOptions,
@@ -56,6 +56,12 @@ export async function callOpenAI(
       throw new AppError('AUTH');
     }
     if (response.status === 429) {
+      if (/insufficient_quota|quota/i.test(errorBody)) {
+        throw new AppError(
+          'RATE_LIMIT',
+          'AI provider quota was reached. Please check your plan or load the sample result.'
+        );
+      }
       throw new AppError('RATE_LIMIT');
     }
     if (response.status === 408 || response.status === 504) {

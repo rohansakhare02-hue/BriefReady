@@ -1,7 +1,7 @@
 import { AppError } from '@/lib/errors';
 import type { ModelCallOptions } from './provider';
 
-const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 
 function buildThinkingConfig(
   model: string
@@ -73,7 +73,9 @@ export async function callGemini(
     if (
       response.status === 503 ||
       response.status === 529 ||
-      /overloaded|high demand|service unavailable/i.test(errorBody)
+      /overloaded|high demand|service unavailable|currently unavailable|capacity/i.test(
+        errorBody
+      )
     ) {
       throw new AppError('OVERLOADED');
     }
@@ -86,6 +88,12 @@ export async function callGemini(
       throw new AppError('AUTH');
     }
     if (response.status === 429) {
+      if (/quota|RESOURCE_EXHAUSTED/i.test(errorBody)) {
+        throw new AppError(
+          'RATE_LIMIT',
+          'AI provider quota was reached. Please wait or load the sample result.'
+        );
+      }
       throw new AppError('RATE_LIMIT');
     }
     if (response.status === 408 || response.status === 504) {

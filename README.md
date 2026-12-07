@@ -1,10 +1,31 @@
 # BriefReady
 
-Evidence-backed project clarification tool for freelancers and service providers.
+Evidence-backed project clarification tool for freelancers and service providers (**Team SANKALP | CodeCrafters India 2026**).
 
-**Product promise:** "Know what the client actually said before you start building."
+**Product promise:** "Know what the client actually said before you start building."  
+**Core principle:** **AI proposes. Code validates. User reviews.**
 
-**Core principle:** AI proposes. Code validates. User reviews.
+- **Live Demo:** https://briefready-ebon.vercel.app/ *(live Vercel check: Needs confirmation.)*
+- **GitHub:** https://github.com/rohansakhare02-hue/BriefReady
+- **Judging Evidence & Round 1 vs. Built Table:** [docs/JUDGING_EVIDENCE.md](docs/JUDGING_EVIDENCE.md)
+- **Demo Walkthrough:** [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md)
+- **Browser QA Report:** [docs/QA_REPORT.md](docs/QA_REPORT.md)
+
+## Verified Architecture
+
+```text
+Client Request -> POST /api/analyze (input validation) -> AI proposes (Zod + 1 JSON retry)
+  -> Deterministic validation (quote offsets, downgrades, gap priorities, 2-phrase conflict guard, Validator Log)
+  -> Second AI semantic check (supported / unsupported / ambiguous; safe unavailable fallback)
+  -> User reviews & signs off (Evidence Lens, Editable Brief, Client Review, Scope Drift Radar)
+```
+
+## How to Try the Demo
+
+1. Open https://briefready-ebon.vercel.app/ (or run `npm run dev` locally).
+2. Click **Try the messy demo** (runs live `POST /api/analyze`) or **Load sample result** (offline fallback labeled `"Sample output, not a live AI analysis."`).
+3. Inspect **Evidence Lens**, **Trust Check**, **Validator Log**, and click **Highlight in request** on a requirement.
+4. Complete **Client review & sign-off** (mark `Confirm` / `Correct`, enter name, check approval, click **Submit client sign-off**) to unlock **Scope Drift Radar** and `.md` / WhatsApp exports.
 
 ## Features (Round 2)
 
@@ -21,8 +42,8 @@ Evidence-backed project clarification tool for freelancers and service providers
 
 - **Client review & sign-off:** Explicit client confirmation/correction workflow per decision, pending counts, client comments, timestamped approval record (never auto-approved), Markdown (`.md`) download, and copyable WhatsApp/email summary.
 - **Scope Drift Radar:** Compares a new client message against an explicitly approved brief to flag `Added`, `Changed`, and `Removed` items with `validateEvidence()` quote checks from both sources, user accept/reject controls, and an editable change-request reply.
-- **Measured Proof Benchmark (`benchmarks/`):** 16 hand-labeled messy client requests with labeling guide ([LABELING_GUIDE.md](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/benchmarks/LABELING_GUIDE.md)), deterministic/live runner ([run-benchmark.mjs](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/benchmarks/run-benchmark.mjs)), and honest results ([RESULTS.md](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/benchmarks/RESULTS.md)).
-- **Demo Guide:** Step-by-step walkthrough in [docs/DEMO_GUIDE.md](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/docs/DEMO_GUIDE.md).
+- **Measured Proof Benchmark (`benchmarks/`):** 16 hand-labeled messy client requests with labeling guide ([LABELING_GUIDE.md](benchmarks/LABELING_GUIDE.md)), deterministic/live runner ([run-benchmark.mjs](benchmarks/run-benchmark.mjs)), and honest results ([RESULTS.md](benchmarks/RESULTS.md)).
+- **Demo Guide:** Step-by-step walkthrough in [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md).
 
 ## Implemented / Tested / Planned Status
 
@@ -30,11 +51,11 @@ Evidence-backed project clarification tool for freelancers and service providers
 | --- | --- | --- |
 | Strict Zod schema, single malformed-output retry, typed errors (`OVERLOADED`, `AI_FALLBACK_MODEL`), `Load sample result` | Implemented & Tested | 47 Vitest tests pass across 10 files; live `/api/analyze` verified locally |
 | Deterministic evidence matching (`lib/evidence.ts`), `Confirmed -> Unclear` downgrade, visible **Validator Log** | Implemented & Tested | 9 normalization/offset tests + pipeline & API tests pass |
-| Compact 40/60 Evidence Lens, top-3 questions, deduplicated Gaps, Client message & Full brief copy, `"Try the messy demo"` | Implemented & Tested (code/formatter) | Live interactive Chrome visual review not yet executed (`DevToolsActivePort` unavailable) |
-| Second AI semantic verification layer (`supported` / `unsupported` / `ambiguous`, safe `unavailable` fallback) | Implemented & Tested (mocked) | Live test observed safe `semanticLayerStatus=unavailable` fallback preserving Layer 1 (`5/5`) |
+| Compact 40/60 Evidence Lens, top-3 questions, deduplicated Gaps, Client message & Full brief copy, `"Try the messy demo"` | Implemented & Tested | Initial desktop & `390x844` Chrome QA passed; post-fix `390px` visual re-check: Needs confirmation. |
+| Second AI semantic verification layer (`supported` / `unsupported` / `ambiguous`, safe `unavailable` fallback) | Implemented & Tested | Live `4/4` semantic check observed in Chrome QA; mocked `unavailable` fallback tests pass |
 | Phase 4 Benchmark (`benchmarks/dataset.json`, `run-benchmark.mjs`, `RESULTS.md`) | Implemented & Tested (offline deterministic) | 16 cases: 0/36 invented Confirmed vs 9/45 baseline; live 16-case sweep not run to preserve quota |
-| Phase 5 Client Review & Sign-Off (session-scoped review, timestamped approval, `.md` & WhatsApp/email export) | Implemented & Tested | No database/auth/public share URLs; session-scoped by design |
-| Phase 6 Scope Drift Radar (`/api/drift`, quote checks against approved brief & new message, change reply) | Implemented & Tested | Mocked unit tests + live `/api/drift` probe (`2/2` verified new quotes) passed |
+| Phase 5 Client Review & Sign-Off (session-scoped review, timestamped approval, `.md` & WhatsApp/email export) | Implemented & Tested | Verified in Chrome QA + unit tests; no DB/auth/shareable URLs |
+| Phase 6 Scope Drift Radar (`/api/drift`, quote checks against approved brief & new message, change reply) | Implemented & Tested | Verified in Chrome QA (`200 OK` live) + 3 unit tests |
 | Persistent database, user authentication, shareable external client URLs, PDF generation, project-type templates | Planned | Excluded in current DB-free / auth-free architecture |
 
 ## AI Tools Disclosure
@@ -94,11 +115,12 @@ Evidence-backed project clarification tool for freelancers and service providers
 3. Add `AI_PROVIDER`, `AI_MODEL`, optional `AI_FALLBACK_MODEL`, and `AI_API_KEY` in Vercel Project Settings → Environment Variables.
 4. Deploy and test the live URL in an incognito window.
 
-## Honest Limitations
+## Honest Limitations & Untested Paths
 
 - No database, user accounts, or persistent saved briefs (review and approval state lives in the active browser session and exports to Markdown or text rather than public URLs).
 - Live AI output quality and Layer 2 latency depend on the configured external provider and quota; if unavailable, the app preserves safe fallbacks (`semanticLayerStatus: 'unavailable'` or clearly labeled `"Sample output, not a live AI analysis."`).
-- Automated tests and the 16-case benchmark use mocked/simulated AI responses; real provider behavior requires a valid key in `.env.local`.
+- Automated tests (`47/47`) and the 16-case benchmark use mocked/simulated AI responses; live Vercel `429` / `503 OVERLOADED -> AI_FALLBACK_MODEL` / `25s` timeout failure paths were not triggered in production.
+- Live Vercel URL incognito check (`https://briefready-ebon.vercel.app/`), post-fix `390px` Chrome re-check, and outside-user usability test (`docs/PLAN.md` §22): **Needs confirmation.**
 - AI semantic verification is not a guarantee of correctness; human freelancer and client review remain required.
 - PDF export is omitted in favor of reliable `.md` download and copyable WhatsApp/email summaries.
 

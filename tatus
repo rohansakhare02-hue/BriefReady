@@ -1,0 +1,76 @@
+warning: in the working copy of 'README.md', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'app/page.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'components/EditableBrief.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'components/ResultsView.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/ai/gemini.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/ai/openai.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/ai/provider.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/analysis.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/briefFormatter.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'lib/schema.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/analysis.test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/briefFormatter.test.ts', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tests/provider.test.ts', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/README.md b/README.md[m
+[1mindex d5812c7..9fe8cb4 100644[m
+[1m--- a/README.md[m
+[1m+++ b/README.md[m
+[36m@@ -1,10 +1,31 @@[m
+ # BriefReady[m
+ [m
+[31m-Evidence-backed project clarification tool for freelancers and service providers.[m
+[32m+[m[32mEvidence-backed project clarification tool for freelancers and service providers (**Team SANKALP | CodeCrafters India 2026**).[m
+ [m
+[31m-**Product promise:** "Know what the client actually said before you start building."[m
+[32m+[m[32m**Product promise:** "Know what the client actually said before you start building."[m[41m  [m
+[32m+[m[32m**Core principle:** **AI proposes. Code validates. User reviews.**[m
+ [m
+[31m-**Core principle:** AI proposes. Code validates. User reviews.[m
+[32m+[m[32m- **Live Demo:** https://briefready-ebon.vercel.app/ *(live Vercel check: Needs confirmation.)*[m
+[32m+[m[32m- **GitHub:** https://github.com/rohansakhare02-hue/BriefReady[m
+[32m+[m[32m- **Judging Evidence & Round 1 vs. Built Table:** [docs/JUDGING_EVIDENCE.md](docs/JUDGING_EVIDENCE.md)[m
+[32m+[m[32m- **Demo Walkthrough:** [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md)[m
+[32m+[m[32m- **Browser QA Report:** [docs/QA_REPORT.md](docs/QA_REPORT.md)[m
+[32m+[m
+[32m+[m[32m## Verified Architecture[m
+[32m+[m
+[32m+[m[32m```text[m
+[32m+[m[32mClient Request -> POST /api/analyze (input validation) -> AI proposes (Zod + 1 JSON retry)[m
+[32m+[m[32m  -> Deterministic validation (quote offsets, downgrades, gap priorities, 2-phrase conflict guard, Validator Log)[m
+[32m+[m[32m  -> Second AI semantic check (supported / unsupported / ambiguous; safe unavailable fallback)[m
+[32m+[m[32m  -> User reviews & signs off (Evidence Lens, Editable Brief, Client Review, Scope Drift Radar)[m
+[32m+[m[32m```[m
+[32m+[m
+[32m+[m[32m## How to Try the Demo[m
+[32m+[m
+[32m+[m[32m1. Open https://briefready-ebon.vercel.app/ (or run `npm run dev` locally).[m
+[32m+[m[32m2. Click **Try the messy demo** (runs live `POST /api/analyze`) or **Load sample result** (offline fallback labeled `"Sample output, not a live AI analysis."`).[m
+[32m+[m[32m3. Inspect **Evidence Lens**, **Trust Check**, **Validator Log**, and click **Highlight in request** on a requirement.[m
+[32m+[m[32m4. Complete **Client review & sign-off** (mark `Confirm` / `Correct`, enter name, check approval, click **Submit client sign-off**) to unlock **Scope Drift Radar** and `.md` / WhatsApp exports.[m
+ [m
+ ## Features (Round 2)[m
+ [m
+[36m@@ -21,8 +42,8 @@[m [mEvidence-backed project clarification tool for freelancers and service providers[m
+ [m
+ - **Client review & sign-off:** Explicit client confirmation/correction workflow per decision, pending counts, client comments, timestamped approval record (never auto-approved), Markdown (`.md`) download, and copyable WhatsApp/email summary.[m
+ - **Scope Drift Radar:** Compares a new client message against an explicitly approved brief to flag `Added`, `Changed`, and `Removed` items with `validateEvidence()` quote checks from both sources, user accept/reject controls, and an editable change-request reply.[m
+[31m-- **Measured Proof Benchmark (`benchmarks/`):** 16 hand-labeled messy client requests with labeling guide ([LABELING_GUIDE.md](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/benchmarks/LABELING_GUIDE.md)), deterministic/live runner ([run-benchmark.mjs](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/benchmarks/run-benchmark.mjs)), and honest results ([RESULTS.md](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/benchmarks/RESULTS.md)).[m
+[31m-- **Demo Guide:** Step-by-step walkthrough in [docs/DEMO_GUIDE.md](file:///c:/Users/HP/OneDrive/Desktop/BriefReady/docs/DEMO_GUIDE.md).[m
+[32m+[m[32m- **Measured Proof Benchmark (`benchmarks/`):** 16 hand-labeled messy client requests with labeling guide ([LABELING_GUIDE.md](benchmarks/LABELING_GUIDE.md)), deterministic/live runner ([run-benchmark.mjs](benchmarks/run-benchmark.mjs)), and honest results ([RESULTS.md](benchmarks/RESULTS.md)).[m
+[32m+[m[32m- **Demo Guide:** Step-by-step walkthrough in [docs/DEMO_GUIDE.md](docs/DEMO_GUIDE.md).[m
+ [m
+ ## Implemented / Tested / Planned Status[m
+ [m
+[36m@@ -30,11 +51,11 @@[m [mEvidence-backed project clarification tool for freelancers and service providers[m
+ | --- | --- | --- |[m
+ | Strict Zod schema, single malformed-output retry, typed errors (`OVERLOADED`, `AI_FALLBACK_MODEL`), `Load sample result` | Implemented & Tested | 47 Vitest tests pass across 10 files; live `/api/analyze` verified locally |[m
+ | Deterministic evidence matching (`lib/evidence.ts`), `Confirmed -> Unclear` downgrade, visible **Validator Log** | Implemented & Tested | 9 normalization/offset tests + pipeline & API tests pass |[m
+[31m-| Compact 40/60 Evidence Lens, top-3 questions, deduplicated Gaps, Client message & Full brief copy, `"Try the messy demo"` | Implemented & Tested (code/formatter) | Live interactive Chrome visual review not yet executed (`DevToolsActivePort` unavailable) |[m
+[31m-| Second AI semantic verification layer (`supported` / `unsupported` / `ambiguous`, safe `unavailable` fallback) | Implemented & Tested (mocked) | Live test observed safe `semanticLayerStatus=unavailable` fallback preserving Layer 1 (`5/5`) |[m
+[32m+[m[32m| Compact 40/60 Evidence Lens, top-3 questions, deduplicated Gaps, Client message & Full brief copy, `"Try the messy demo"` | Implemented & Tested | Initial desktop & `390x844` Chrome QA passed; post-fix `390px` visual re-check: Needs confirmation. |[m
+[32m+[m[32m| Second AI semantic verification layer (`supported` / `unsupported` / `ambiguous`, safe `unavailable` fallback) | Implemented & Tested | Live `4/4` semantic check observed in Chrome QA; mocked `unavailable` fallback tests pass |[m
+ | Phase 4 Benchmark (`benchmarks/dataset.json`, `run-benchmark.mjs`, `RESULTS.md`) | Implemented & Tested (offline deterministic) | 16 cases: 0/36 invented Confirmed vs 9/45 baseline; live 16-case sweep not run to preserve quota |[m
+[31m-| Phase 5 Client Review & Sign-Off (session-scoped review, timestamped approval, `.md` & WhatsApp/email export) | Implemented & Tested | No database/auth/public share URLs; session-scoped by design |[m
+[31m-| Phase 6 Scope Drift Radar (`/api/drift`, quote checks against approved brief & new message, change reply) | Implemented & Tested | Mocked unit tests + live `/api/drift` probe (`2/2` verified new quotes) passed |[m
+[32m+[m[32m| Phase 5 Client Review & Sign-Off (session-scoped review, timestamped approval, `.md` & WhatsApp/email export) | Implemented & Tested | Verified in Chrome QA + unit tests; no DB/auth/shareable URLs |[m
+[32

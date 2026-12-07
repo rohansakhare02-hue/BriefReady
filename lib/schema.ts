@@ -153,6 +153,14 @@ export interface ValidatorLogEntry {
   detail: string;
 }
 
+export interface AnalysisModelMeta {
+  provider: string;
+  modelUsed: string;
+  usedFallbackModel: boolean;
+  semanticModelUsed?: string;
+  semanticUsedFallbackModel?: boolean;
+}
+
 export interface AnalysisResult {
   originalText: string;
   requirements: ValidatedRequirement[];
@@ -164,6 +172,7 @@ export interface AnalysisResult {
   counts: DecisionCounts;
   trustCheck: TrustCheckCounts;
   validatorLog: ValidatorLogEntry[];
+  meta?: AnalysisModelMeta;
   source: 'live' | 'sample';
 }
 

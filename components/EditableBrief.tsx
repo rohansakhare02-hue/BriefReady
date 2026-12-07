@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
+import { resolveMessageSync } from '@/lib/analyzeClient';
 import {
-  buildClientClarificationMessage,
   formatFullBriefWithEvidence,
   orderQuestionsByPriority,
 } from '@/lib/briefFormatter';
@@ -19,6 +19,10 @@ interface EditableBriefProps {
   initialQuestions: ClarificationQuestion[];
   requirements: ValidatedRequirement[];
   gaps: ValidatedGap[];
+  clientMessage: string;
+  isMessageEdited: boolean;
+  onClientMessageChange: (nextMessage: string) => void;
+  onRegenerateClientMessage: (currentQuestions: ClarificationQuestion[]) => void;
 }
 
 export function EditableBrief({
@@ -27,6 +31,10 @@ export function EditableBrief({
   initialQuestions,
   requirements,
   gaps,
+  clientMessage,
+  isMessageEdited,
+  onClientMessageChange,
+  onRegenerateClientMessage,
 }: EditableBriefProps) {
   const orderedInitialQuestions = orderQuestionsByPriority(
     initialQuestions,
@@ -38,9 +46,7 @@ export function EditableBrief({
   const [questions, setQuestions] = useState<ClarificationQuestion[]>(
     orderedInitialQuestions
   );
-  const [clientMessage, setClientMessage] = useState(() =>
-    buildClientClarificationMessage(orderedInitialQuestions, gaps)
-  );
+  const [pendingSyncConfirm, setPendingSyncConfirm] = useState(false);
   const [newChecklistText, setNewChecklistText] = useState('');
   const [newQuestionText, setNewQuestionText] = useState('');
   const [copiedTarget, setCopiedTarget] = useState<'brief' | 'message' | null>(
@@ -82,8 +88,23 @@ export function EditableBrief({
     setNewQuestionText('');
   }
 
-  function regenerateMessageFromQuestions() {
-    setClientMessage(buildClientClarificationMessage(questions, gaps));
+  function handleSyncClick() {
+    const decision = resolveMessageSync({
+      isEdited: isMessageEdited,
+      confirmed: false,
+      currentMessage: clientMessage,
+      generatedMessage: '',
+    });
+    if (decision.requiresConfirmation) {
+      setPendingSyncConfirm(true);
+      return;
+    }
+    onRegenerateClientMessage(questions);
+  }
+
+  function confirmReplaceMessage() {
+    setPendingSyncConfirm(false);
+    onRegenerateClientMessage(questions);
   }
 
   async function copyText(text: string, target: 'brief' | 'message') {
@@ -122,17 +143,24 @@ export function EditableBrief({
       >
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
-              Client-ready clarification message
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold text-slate-900">
+                Client-ready clarification message
+              </h2>
+              {isMessageEdited && (
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900">
+                  Edited
+                </span>
+              )}
+            </div>
             <p className="text-xs text-slate-500">
-              Template ordered by decision priority (WhatsApp or email ready). Editable, no second AI call.
+              Grounded in the current analysis (up to 5 priority questions). Editable, no second AI call.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={regenerateMessageFromQuestions}
+              onClick={handleSyncClick}
               className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900"
             >
               Sync from questions
@@ -147,11 +175,41 @@ export function EditableBrief({
           </div>
         </div>
 
+        {pendingSyncConfirm && (
+          <div
+            role="alert"
+            className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950"
+          >
+            <span>
+              You edited this message. Syncing from questions will replace your manual edits.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={confirmReplaceMessage}
+                className="rounded bg-amber-900 px-2.5 py-1 font-semibold text-white hover:bg-amber-800"
+              >
+                Replace message
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingSyncConfirm(false)}
+                className="rounded border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-900 hover:bg-amber-100"
+              >
+                Keep my edits
+              </button>
+            </div>
+          </div>
+        )}
+
         <textarea
           aria-label="Editable client-ready message"
           rows={7}
           value={clientMessage}
-          onChange={(e) => setClientMessage(e.target.value)}
+          onChange={(e) => {
+            setPendingSyncConfirm(false);
+            onClientMessageChange(e.target.value);
+          }}
           className="w-full rounded-lg border border-slate-300 p-3 text-sm leading-relaxed text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
         />
       </section>

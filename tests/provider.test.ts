@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { callGemini } from '@/lib/ai/gemini';
 import { callOpenAI } from '@/lib/ai/openai';
-import { callModel } from '@/lib/ai/provider';
+import { callModel, callModelWithMeta } from '@/lib/ai/provider';
 
-describe('AI provider reliability, OVERLOADED handling, and fallback model', () => {
+describe('AI provider reliability, 503 retry + fallback model, and error mapping', () => {
   const originalEnv = { ...process.env };
   const originalFetch = global.fetch;
 
@@ -21,7 +21,33 @@ describe('AI provider reliability, OVERLOADED handling, and fallback model', () 
     vi.restoreAllMocks();
   });
 
-  it('tries AI_FALLBACK_MODEL once on 503 OVERLOADED and succeeds when fallback returns valid response', async () => {
+  it('records primary model metadata on direct success', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          candidates: [{ content: { parts: [{ text: '{"ok":true}' }] } }],
+        }),
+        { status: 200 }
+      )
+    );
+    global.fetch = fetchMock as typeof fetch;
+
+    const result = await callModelWithMeta({
+      systemPrompt: 'sys',
+      userPrompt: 'usr',
+      retryDelayMs: 0,
+    });
+
+    expect(result).toEqual({
+      text: '{"ok":true}',
+      providerName: 'gemini',
+      modelUsed: 'gemini-2.5-flash',
+      usedFallbackModel: false,
+      attempts: 1,
+    });
+  });
+
+  it('retries 503 OVERLOADED once on the primary model and succeeds without needing fallback', async () => {
     process.env.AI_FALLBACK_MODEL = 'gemini-2.5-flash-lite';
 
     const fetchMock = vi
@@ -44,82 +70,134 @@ describe('AI provider reliability, OVERLOADED handling, and fallback model', () 
       );
     global.fetch = fetchMock as typeof fetch;
 
-    const result = await callModel({
+    const result = await callModelWithMeta({
       systemPrompt: 'sys',
       userPrompt: 'usr',
+      retryDelayMs: 0,
     });
 
-    expect(result).toBe('{"ok":true}');
+    expect(result).toEqual({
+      text: '{"ok":true}',
+      providerName: 'gemini',
+      modelUsed: 'gemini-2.5-flash',
+      usedFallbackModel: false,
+      attempts: 2,
+    });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[0][0])).toContain('gemini-2.5-flash:');
-    expect(String(fetchMock.mock.calls[1][0])).toContain(
+    expect(String(fetchMock.mock.calls[1][0])).toContain('gemini-2.5-flash:');
+  });
+
+  it('tries AI_FALLBACK_MODEL once after primary retry also fails with 503 OVERLOADED', async () => {
+    process.env.AI_FALLBACK_MODEL = 'gemini-2.5-flash-lite';
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('Overloaded 1', { status: 503 }))
+      .mockResolvedValueOnce(new Response('Overloaded 2', { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              { content: { parts: [{ text: '{"fallback":true}' }] } },
+            ],
+          }),
+          { status: 200 }
+        )
+      );
+    global.fetch = fetchMock as typeof fetch;
+
+    const result = await callModelWithMeta({
+      systemPrompt: 'sys',
+      userPrompt: 'usr',
+      retryDelayMs: 0,
+    });
+
+    expect(result).toEqual({
+      text: '{"fallback":true}',
+      providerName: 'gemini',
+      modelUsed: 'gemini-2.5-flash-lite',
+      usedFallbackModel: true,
+      attempts: 3,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[0][0])).toContain('gemini-2.5-flash:');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('gemini-2.5-flash:');
+    expect(String(fetchMock.mock.calls[2][0])).toContain(
       'gemini-2.5-flash-lite:'
     );
   });
 
-  it('returns OVERLOADED when 503 occurs and AI_FALLBACK_MODEL is not set', async () => {
+  it('returns OVERLOADED after one primary retry when 503 persists and AI_FALLBACK_MODEL is not set', async () => {
     const fetchMock = vi
       .fn()
+      .mockResolvedValueOnce(
+        new Response('Service Unavailable', { status: 503 })
+      )
       .mockResolvedValueOnce(
         new Response('Service Unavailable', { status: 503 })
       );
     global.fetch = fetchMock as typeof fetch;
 
     await expect(
-      callModel({ systemPrompt: 'sys', userPrompt: 'usr' })
+      callModel({ systemPrompt: 'sys', userPrompt: 'usr', retryDelayMs: 0 })
     ).rejects.toMatchObject({
       code: 'OVERLOADED',
       message: 'The AI service is busy. Please retry in a moment.',
       canRetry: true,
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('returns OVERLOADED when both primary and fallback models fail with 503', async () => {
+  it('returns OVERLOADED when primary, primary retry, and fallback model all fail with 503', async () => {
     process.env.AI_FALLBACK_MODEL = 'gemini-2.5-flash-lite';
 
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response('Overloaded', { status: 503 }))
-      .mockResolvedValueOnce(new Response('Overloaded', { status: 503 }));
+      .mockResolvedValueOnce(new Response('Overloaded 1', { status: 503 }))
+      .mockResolvedValueOnce(new Response('Overloaded 2', { status: 503 }))
+      .mockResolvedValueOnce(new Response('Overloaded 3', { status: 503 }));
     global.fetch = fetchMock as typeof fetch;
 
     await expect(
-      callModel({ systemPrompt: 'sys', userPrompt: 'usr' })
+      callModel({ systemPrompt: 'sys', userPrompt: 'usr', retryDelayMs: 0 })
     ).rejects.toMatchObject({
       code: 'OVERLOADED',
       message: 'The AI service is busy. Please retry in a moment.',
     });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it('does not retry 429 RATE_LIMIT, AUTH, or TIMEOUT even when AI_FALLBACK_MODEL is set', async () => {
+  it('does not retry or use fallback on 429 RATE_LIMIT/quota, AUTH, or TIMEOUT', async () => {
     process.env.AI_FALLBACK_MODEL = 'gemini-2.5-flash-lite';
 
-    const rateFetch = vi
-      .fn()
-      .mockResolvedValueOnce(new Response('Too Many Requests', { status: 429 }));
-    global.fetch = rateFetch as typeof fetch;
+    const quotaFetch = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: { status: 'RESOURCE_EXHAUSTED', message: 'Quota exceeded' },
+        }),
+        { status: 429 }
+      )
+    );
+    global.fetch = quotaFetch as typeof fetch;
 
     await expect(
-      callModel({ systemPrompt: 'sys', userPrompt: 'usr' })
+      callModel({ systemPrompt: 'sys', userPrompt: 'usr', retryDelayMs: 0 })
     ).rejects.toMatchObject({ code: 'RATE_LIMIT' });
-    expect(rateFetch).toHaveBeenCalledTimes(1);
+    expect(quotaFetch).toHaveBeenCalledTimes(1);
 
-    const authFetch = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            error: { message: 'API key not valid. API_KEY_INVALID' },
-          }),
-          { status: 400 }
-        )
-      );
+    const authFetch = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          error: { message: 'API key not valid. API_KEY_INVALID' },
+        }),
+        { status: 400 }
+      )
+    );
     global.fetch = authFetch as typeof fetch;
 
     await expect(
-      callModel({ systemPrompt: 'sys', userPrompt: 'usr' })
+      callModel({ systemPrompt: 'sys', userPrompt: 'usr', retryDelayMs: 0 })
     ).rejects.toMatchObject({ code: 'AUTH' });
     expect(authFetch).toHaveBeenCalledTimes(1);
 
@@ -129,7 +207,7 @@ describe('AI provider reliability, OVERLOADED handling, and fallback model', () 
     global.fetch = timeoutFetch as typeof fetch;
 
     await expect(
-      callModel({ systemPrompt: 'sys', userPrompt: 'usr' })
+      callModel({ systemPrompt: 'sys', userPrompt: 'usr', retryDelayMs: 0 })
     ).rejects.toMatchObject({ code: 'TIMEOUT' });
     expect(timeoutFetch).toHaveBeenCalledTimes(1);
   });

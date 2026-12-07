@@ -1,4 +1,9 @@
-import { callModel, type ModelProvider } from './ai/provider';
+import {
+  callModel,
+  type ModelCallOptions,
+  type ModelCallResult,
+  type ModelProvider,
+} from './ai/provider';
 import { AppError } from './errors';
 import { normalizeForEvidence, validateEvidence } from './evidence';
 import { buildGaps, computeDecisionCounts } from './gaps';
@@ -12,6 +17,7 @@ import {
   AiAnalysisOutputSchema,
   SemanticVerificationOutputSchema,
   type AiAnalysisOutput,
+  type AnalysisModelMeta,
   type AnalysisResult,
   type ContradictionPhraseMatch,
   type SemanticCheckItem,
@@ -23,6 +29,34 @@ import {
 } from './schema';
 
 export const MAX_REQUEST_LENGTH = 8000;
+export const TOTAL_ANALYSIS_BUDGET_MS = 22_000;
+const MIN_MALFORMED_RETRY_BUDGET_MS = 6_000;
+const MIN_SEMANTIC_BUDGET_MS = 4_000;
+
+async function invokeProvider(
+  options: Omit<ModelCallOptions, 'onMeta'>,
+  providerOverride?: ModelProvider
+): Promise<ModelCallResult> {
+  let capturedMeta: Omit<ModelCallResult, 'text'> | undefined;
+  const text = await callModel(
+    {
+      ...options,
+      onMeta: (m) => {
+        capturedMeta = m;
+      },
+    },
+    providerOverride
+  );
+  const resolved = capturedMeta as Omit<ModelCallResult, 'text'> | undefined;
+  return {
+    text,
+    providerName:
+      resolved?.providerName ?? providerOverride?.name ?? 'configured',
+    modelUsed: resolved?.modelUsed ?? options.model ?? 'configured',
+    usedFallbackModel: resolved?.usedFallbackModel ?? false,
+    attempts: resolved?.attempts ?? 1,
+  };
+}
 
 export interface SemanticVerificationContext {
   status: SemanticLayerStatus;
@@ -140,8 +174,14 @@ function validateContradictions(
 async function runSemanticVerification(
   originalText: string,
   quoteFoundItems: Array<{ id: string; claim: string; quote: string }>,
+  remainingBudgetMs: number,
   providerOverride?: ModelProvider
-): Promise<SemanticVerificationContext> {
+): Promise<
+  SemanticVerificationContext & {
+    semanticModelUsed?: string;
+    semanticUsedFallbackModel?: boolean;
+  }
+> {
   if (quoteFoundItems.length === 0) {
     return {
       status: 'skipped',
@@ -149,20 +189,30 @@ async function runSemanticVerification(
     };
   }
 
+  if (remainingBudgetMs < MIN_SEMANTIC_BUDGET_MS) {
+    return {
+      status: 'unavailable',
+      byId: new Map(),
+      unavailableReason:
+        'Skipped second verification check to stay within the 22-second total analysis limit.',
+    };
+  }
+
   try {
-    const raw = await callModel(
+    const callRes = await invokeProvider(
       {
         systemPrompt: SEMANTIC_VERIFICATION_SYSTEM_PROMPT,
         userPrompt: buildSemanticVerificationPrompt(
           originalText,
           quoteFoundItems
         ),
-        timeoutMs: 10_000,
+        timeoutMs: Math.min(8_000, remainingBudgetMs),
+        disableOverloadedRetry: true,
       },
       providerOverride
     );
 
-    const results = parseSemanticVerificationOutput(raw);
+    const results = parseSemanticVerificationOutput(callRes.text);
     const byId = new Map<string, SemanticCheckItem>();
     for (const entry of results) {
       byId.set(entry.id, entry);
@@ -171,6 +221,8 @@ async function runSemanticVerification(
     return {
       status: 'verified',
       byId,
+      semanticModelUsed: callRes.modelUsed,
+      semanticUsedFallbackModel: callRes.usedFallbackModel,
     };
   } catch (err) {
     const reason =
@@ -189,7 +241,8 @@ export function finalizeAnalysis(
   originalText: string,
   aiOutput: AiAnalysisOutput,
   source: 'live' | 'sample',
-  semanticContext?: SemanticVerificationContext
+  semanticContext?: SemanticVerificationContext,
+  meta?: AnalysisModelMeta
 ): AnalysisResult {
   let aiConfirmedCount = 0;
   let quotesFoundCount = 0;
@@ -421,6 +474,7 @@ export function finalizeAnalysis(
     counts,
     trustCheck,
     validatorLog,
+    ...(meta ? { meta } : {}),
     source,
   };
 }
@@ -431,23 +485,31 @@ export async function analyzeRequest(
 ): Promise<AnalysisResult> {
   const originalText = validateInputText(text);
   const userPrompt = buildUserPrompt(originalText);
+  const deadline = Date.now() + TOTAL_ANALYSIS_BUDGET_MS;
 
   let lastMalformedError: AppError | null = null;
   let validatedOutput: AiAnalysisOutput | null = null;
+  let primaryCallMeta: ModelCallResult | null = null;
 
-  // Retry once on malformed AI JSON / schema failure only.
+  // Retry once on malformed AI JSON / schema failure only if budget allows.
   for (let attempt = 0; attempt < 2; attempt++) {
-    const rawResponse = await callModel(
+    const remaining = deadline - Date.now();
+    if (attempt > 0 && remaining < MIN_MALFORMED_RETRY_BUDGET_MS) {
+      break;
+    }
+
+    const callRes = await invokeProvider(
       {
         systemPrompt: ANALYSIS_SYSTEM_PROMPT,
         userPrompt,
-        timeoutMs: 24_000,
+        timeoutMs: Math.max(4_000, remaining),
       },
       providerOverride
     );
 
     try {
-      validatedOutput = parseAndValidateAiOutput(rawResponse);
+      validatedOutput = parseAndValidateAiOutput(callRes.text);
+      primaryCallMeta = callRes;
       break;
     } catch (err) {
       if (err instanceof AppError && err.code === 'BAD_AI_OUTPUT') {
@@ -458,7 +520,7 @@ export async function analyzeRequest(
     }
   }
 
-  if (!validatedOutput) {
+  if (!validatedOutput || !primaryCallMeta) {
     throw lastMalformedError ?? new AppError('BAD_AI_OUTPUT');
   }
 
@@ -468,7 +530,11 @@ export async function analyzeRequest(
   for (const req of validatedOutput.requirements) {
     if (req.status === 'confirmed') {
       const match = validateEvidence(originalText, req.quote);
-      if (match.found && typeof match.start === 'number' && typeof match.end === 'number') {
+      if (
+        match.found &&
+        typeof match.start === 'number' &&
+        typeof match.end === 'number'
+      ) {
         quoteFoundItems.push({
           id: req.id,
           claim: req.text,
@@ -481,13 +547,27 @@ export async function analyzeRequest(
   const semanticContext = await runSemanticVerification(
     originalText,
     quoteFoundItems,
+    deadline - Date.now(),
     providerOverride
   );
+
+  const meta: AnalysisModelMeta = {
+    provider: primaryCallMeta.providerName,
+    modelUsed: primaryCallMeta.modelUsed,
+    usedFallbackModel: primaryCallMeta.usedFallbackModel,
+    ...(semanticContext.semanticModelUsed
+      ? {
+          semanticModelUsed: semanticContext.semanticModelUsed,
+          semanticUsedFallbackModel: semanticContext.semanticUsedFallbackModel,
+        }
+      : {}),
+  };
 
   return finalizeAnalysis(
     originalText,
     validatedOutput,
     'live',
-    semanticContext
+    semanticContext,
+    meta
   );
 }

@@ -4,7 +4,11 @@ import { useMemo, useState } from 'react';
 import { buildClientClarificationMessage } from '@/lib/briefFormatter';
 import { deriveDecisionSummary } from '@/lib/gaps';
 import type { ApprovedBriefRecord } from '@/lib/review';
-import type { AnalysisResult, GapPriority } from '@/lib/schema';
+import type {
+  AnalysisResult,
+  ClarificationQuestion,
+  GapPriority,
+} from '@/lib/schema';
 import { ClientReviewPanel } from './ClientReviewPanel';
 import { EditableBrief } from './EditableBrief';
 import { GapReport } from './GapReport';
@@ -18,6 +22,8 @@ import {
 
 interface ResultsViewProps {
   result: AnalysisResult;
+  sampleReason?: 'manual' | 'fallback';
+  onMessageEditedChange?: (edited: boolean) => void;
 }
 
 const ASK_FIRST_BADGE: Record<GapPriority, string> = {
@@ -26,12 +32,24 @@ const ASK_FIRST_BADGE: Record<GapPriority, string> = {
   Low: 'bg-slate-100 text-slate-800 border-slate-200',
 };
 
-export function ResultsView({ result }: ResultsViewProps) {
+export function ResultsView({
+  result,
+  sampleReason = 'manual',
+  onMessageEditedChange,
+}: ResultsViewProps) {
   const [activeHighlight, setActiveHighlight] =
     useState<ActiveHighlight | null>(null);
   const [copiedLeftMsg, setCopiedLeftMsg] = useState(false);
   const [approvedRecord, setApprovedRecord] =
     useState<ApprovedBriefRecord | null>(null);
+  const [clientMessage, setClientMessage] = useState(() =>
+    buildClientClarificationMessage({
+      requirements: result.requirements,
+      gaps: result.gaps,
+      questions: result.questions,
+    })
+  );
+  const [isMessageEdited, setIsMessageEdited] = useState(false);
 
   const summary = useMemo(
     () => deriveDecisionSummary(result.requirements, result.gaps),
@@ -95,14 +113,33 @@ export function ResultsView({ result }: ResultsViewProps) {
   }, [result.requirements, result.gaps]);
 
   async function handleCopyQuickMessage() {
-    const msg = buildClientClarificationMessage(result.questions, result.gaps);
     try {
-      await navigator.clipboard.writeText(msg);
+      await navigator.clipboard.writeText(clientMessage);
       setCopiedLeftMsg(true);
       setTimeout(() => setCopiedLeftMsg(false), 2000);
     } catch {
       // Ignore if clipboard blocked; full editable message box below remains available.
     }
+  }
+
+  function handleClientMessageChange(nextMessage: string) {
+    setClientMessage(nextMessage);
+    setIsMessageEdited(true);
+    onMessageEditedChange?.(true);
+  }
+
+  function handleRegenerateClientMessage(
+    currentQuestions: ClarificationQuestion[]
+  ) {
+    setClientMessage(
+      buildClientClarificationMessage({
+        requirements: result.requirements,
+        gaps: result.gaps,
+        questions: currentQuestions,
+      })
+    );
+    setIsMessageEdited(false);
+    onMessageEditedChange?.(false);
   }
 
   return (
@@ -133,7 +170,9 @@ export function ResultsView({ result }: ResultsViewProps) {
           </div>
           {result.source === 'sample' && (
             <p className="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-950">
-              Sample output, not a live AI analysis.
+              {sampleReason === 'fallback'
+                ? 'Sample output — live AI was unavailable. Not a live AI analysis.'
+                : 'Sample output, not a live AI analysis.'}
             </p>
           )}
         </div>
@@ -201,6 +240,16 @@ export function ResultsView({ result }: ResultsViewProps) {
               second check judged the quote to support the claim. AI semantic
               verification is not a guarantee of correctness.
             </p>
+            {result.source === 'live' && result.meta && (
+              <p className="mt-1 text-[11px] text-slate-500">
+                Model: {result.meta.modelUsed}
+                {result.meta.usedFallbackModel ? ' (fallback)' : ''}
+                {result.meta.semanticModelUsed &&
+                result.meta.semanticModelUsed !== result.meta.modelUsed
+                  ? ` · Verifier: ${result.meta.semanticModelUsed}`
+                  : ''}
+              </p>
+            )}
 
             <details className="mt-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
               <summary className="cursor-pointer select-none text-[11px] font-semibold text-slate-800 hover:text-slate-950">
@@ -398,6 +447,10 @@ export function ResultsView({ result }: ResultsViewProps) {
         initialQuestions={result.questions}
         requirements={result.requirements}
         gaps={result.gaps}
+        clientMessage={clientMessage}
+        isMessageEdited={isMessageEdited}
+        onClientMessageChange={handleClientMessageChange}
+        onRegenerateClientMessage={handleRegenerateClientMessage}
       />
 
       {/* Phase 5: Client Review & Sign-Off */}

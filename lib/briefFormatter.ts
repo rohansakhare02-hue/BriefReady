@@ -13,6 +13,43 @@ const PRIORITY_ORDER: Record<GapPriority, number> = {
   Low: 2,
 };
 
+const STOP_WORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'are',
+  'be',
+  'can',
+  'could',
+  'do',
+  'for',
+  'how',
+  'if',
+  'in',
+  'is',
+  'it',
+  'of',
+  'on',
+  'or',
+  'please',
+  'should',
+  'that',
+  'the',
+  'this',
+  'to',
+  'what',
+  'when',
+  'which',
+  'who',
+  'will',
+  'with',
+  'would',
+  'you',
+  'your',
+]);
+
+export const MAX_CLARIFICATION_QUESTIONS = 5;
+
 export function orderQuestionsByPriority(
   questions: ClarificationQuestion[],
   gaps: ValidatedGap[]
@@ -34,21 +71,166 @@ export function orderQuestionsByPriority(
     .map((entry) => entry.question);
 }
 
-export function buildClientClarificationMessage(
-  questions: ClarificationQuestion[],
-  gaps: ValidatedGap[] = []
-): string {
-  const ordered = orderQuestionsByPriority(questions, gaps)
-    .map((q) => q.text.trim())
-    .filter((text) => text.length > 0);
+function normalizeQuestionKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
-  if (ordered.length === 0) {
-    return 'Hi,\n\nThanks for sharing the project details. Please let me know if there are any additional constraints before we finalize the brief.\n\nBest regards,';
+function tokenizeContentWords(text: string): Set<string> {
+  const tokens = new Set<string>();
+  for (const word of normalizeQuestionKey(text).split(' ')) {
+    if ((word.length >= 2 || /^\d+$/.test(word)) && !STOP_WORDS.has(word)) {
+      tokens.add(word);
+    }
+  }
+  return tokens;
+}
+
+function isNearDuplicateQuestion(
+  candidate: string,
+  existingList: string[]
+): boolean {
+  const normCandidate = normalizeQuestionKey(candidate);
+  if (!normCandidate) return true;
+
+  const candidateTokens = tokenizeContentWords(candidate);
+
+  for (const existing of existingList) {
+    const normExisting = normalizeQuestionKey(existing);
+    if (normCandidate === normExisting) return true;
+    if (
+      normCandidate.includes(normExisting) ||
+      normExisting.includes(normCandidate)
+    ) {
+      return true;
+    }
+
+    if (candidateTokens.size >= 3) {
+      const existingTokens = tokenizeContentWords(existing);
+      if (existingTokens.size >= 3) {
+        let overlap = 0;
+        for (const token of candidateTokens) {
+          if (existingTokens.has(token)) overlap += 1;
+        }
+        const maxSize = Math.max(candidateTokens.size, existingTokens.size);
+        if (overlap / maxSize >= 0.85) {
+          return true;
+        }
+      }
+    }
   }
 
-  const numbered = ordered.map((q, idx) => `${idx + 1}. ${q}`).join('\n');
+  return false;
+}
 
-  return `Hi,\n\nThanks for sharing your project request. Before we lock in the scope, timeline, and estimate, could you please clarify these key details (listed in priority order)?\n\n${numbered}\n\nOnce confirmed, I will share the updated brief and next steps.\n\nBest regards,`;
+function formatConfirmedSummary(requirements: ValidatedRequirement[]): string {
+  const confirmed = requirements
+    .filter((r) => r.status === 'confirmed')
+    .map((r) => r.text.trim())
+    .filter(Boolean);
+
+  if (confirmed.length === 0) {
+    return '';
+  }
+
+  if (confirmed.length === 1) {
+    return ` (${confirmed[0]})`;
+  }
+  if (confirmed.length === 2) {
+    return ` (${confirmed[0]} and ${confirmed[1]})`;
+  }
+  const extra =
+    confirmed.length > 3 ? `, plus ${confirmed.length - 3} more confirmed item${confirmed.length - 3 === 1 ? '' : 's'}` : '';
+  return ` (covering ${confirmed[0]}, ${confirmed[1]}, and ${confirmed[2]}${extra})`;
+}
+
+export interface ClarificationMessageInput {
+  requirements?: ValidatedRequirement[];
+  gaps?: ValidatedGap[];
+  questions: ClarificationQuestion[];
+}
+
+export function buildClientClarificationMessage(
+  inputOrQuestions: ClarificationMessageInput | ClarificationQuestion[],
+  maybeGaps: ValidatedGap[] = []
+): string {
+  const requirements = Array.isArray(inputOrQuestions)
+    ? []
+    : (inputOrQuestions.requirements ?? []);
+  const gaps = Array.isArray(inputOrQuestions)
+    ? maybeGaps
+    : (inputOrQuestions.gaps ?? []);
+  const questions = Array.isArray(inputOrQuestions)
+    ? inputOrQuestions
+    : inputOrQuestions.questions;
+
+  const sortedGaps = [...gaps].sort(
+    (a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority]
+  );
+  const gapById = new Map(sortedGaps.map((g) => [g.id, g]));
+
+  const dedupedQuestions: string[] = [];
+  const coveredGapIds = new Set<string>();
+
+  // 1. Start with priority-ordered AI questions linked to current analysis gaps.
+  for (const q of orderQuestionsByPriority(questions, sortedGaps)) {
+    const trimmed = q.text.trim();
+    if (!trimmed) continue;
+    if (q.gapId && gapById.has(q.gapId)) {
+      if (coveredGapIds.has(q.gapId)) continue;
+      coveredGapIds.add(q.gapId);
+    }
+    if (!isNearDuplicateQuestion(trimmed, dedupedQuestions)) {
+      dedupedQuestions.push(trimmed);
+    }
+  }
+
+  // 2. Include any Missing or Unclear gaps from the current analysis not yet covered.
+  for (const gap of sortedGaps) {
+    if (coveredGapIds.has(gap.id)) continue;
+    const candidate =
+      gap.kind === 'unclear' &&
+      gap.phrase &&
+      !normalizeQuestionKey(gap.question).includes(
+        normalizeQuestionKey(gap.phrase)
+      )
+        ? `Regarding "${gap.phrase}": ${gap.question}`
+        : gap.question.trim();
+
+    if (!isNearDuplicateQuestion(candidate, dedupedQuestions)) {
+      dedupedQuestions.push(candidate);
+      coveredGapIds.add(gap.id);
+    }
+  }
+
+  // 3. Include any Unclear requirements from the current analysis not yet covered.
+  for (const req of requirements) {
+    if (req.status !== 'unclear') continue;
+    const anchor = req.quote?.trim() || req.text.trim();
+    if (!anchor) continue;
+    const candidate = `Could you clarify what you need for "${anchor}"?`;
+    if (!isNearDuplicateQuestion(candidate, dedupedQuestions)) {
+      dedupedQuestions.push(candidate);
+    }
+  }
+
+  const confirmedSummary = formatConfirmedSummary(requirements);
+
+  if (dedupedQuestions.length === 0) {
+    return `Hi,\n\nThanks for sharing your project request${confirmedSummary}. The stated requirements appear clear so far, with no open questions or missing decisions flagged.\n\nPlease let me know if you have any extra preferences before we finalize the brief.\n\nBest regards,`;
+  }
+
+  const shown = dedupedQuestions.slice(0, MAX_CLARIFICATION_QUESTIONS);
+  const hasMore = dedupedQuestions.length > MAX_CLARIFICATION_QUESTIONS;
+  const numbered = shown.map((q, idx) => `${idx + 1}. ${q}`).join('\n');
+  const followUpNote = hasMore
+    ? '\n\nA few smaller follow-up questions can be confirmed once these key decisions are settled.'
+    : '';
+
+  return `Hi,\n\nThanks for sharing your project request${confirmedSummary}. Before we lock in the final scope and estimate, could you please clarify these key details?\n\n${numbered}${followUpNote}\n\nOnce confirmed, I will share the updated brief and next steps.\n\nBest regards,`;
 }
 
 export interface FullBriefInput {
